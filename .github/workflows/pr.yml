@@ -55,6 +55,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: Nefeste/gornitsa-kit/actions/mobile-stack@541343e3a42d8bdac82476c6822015f0fc29eacf
+        if: steps.scope.outputs.docs != 'yes'
       - uses: oven-sh/setup-bun@v2
         if: steps.scope.outputs.docs != 'yes'
         with:
