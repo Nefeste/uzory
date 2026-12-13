@@ -1,7 +1,7 @@
 // Подсказки первой картинки и запись игрока (docs/specs/2026-09-first-picture.md, «Первый запуск»,
 // «Данные», «Неудачные случаи»).
 import { describe, expect, test } from 'bun:test';
-import { currentHint, HINT_HALF, HINT_TAPS, HINT_WHERE_LEFT, type HintId, hintsAfter, hintsPassed, strokeAction } from '../../src/engine/hints';
+import { mouseHints, currentHint, HINT_HALF, HINT_TAPS, HINT_WHERE_LEFT, type HintId, hintsAfter, hintsPassed, strokeAction } from '../../src/engine/hints';
 import { normalizePlayer } from '../../src/engine/player';
 
 describe('подсказки', () => {
@@ -81,4 +81,12 @@ describe('игрок', () => {
     // и дата раньше дня установки — не раньше него
     expect(normalizePlayer({ installed: '2026-09-20' }, '2026-09-01').seen).toBe('2026-09-20');
   });
+});
+
+test('мышь, палец и перо на одном экране', () => {
+  expect(mouseHints('touch', true)).toBe(false);
+  expect(mouseHints('pen', true)).toBe(false);
+  expect(mouseHints('mouse', false)).toBe(true);
+  expect(mouseHints('', false)).toBe(false);
+  expect(mouseHints('', true)).toBe(true);
 });

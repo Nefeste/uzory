@@ -1,7 +1,7 @@
 // Кисть и камера (docs/06-testing.md, «Канва»): обход сетки против перебора, пределы камеры,
 // размер номера на клетке.
 import { describe, expect, test } from 'bun:test';
-import { clampScale, clampX, fitScale, MAX_DP, NUMBERS_DP, OPEN_BIG_DP, openCamera, wheelFactor, zoomAround } from '../../src/canvas/camera';
+import { inMap, mapRect, showDetail, clampScale, clampX, fitScale, MAX_DP, NUMBERS_DP, OPEN_BIG_DP, openCamera, wheelFactor, zoomAround } from '../../src/canvas/camera';
 import { DIGIT_FONT_SIZE, GLYPH_H } from '../../src/canvas/glyphs';
 import { SKSL } from '../../src/canvas/shader';
 import { traverse } from '../../src/canvas/traverse';
@@ -115,4 +115,21 @@ describe('номер на клетке (docs/08-game-design.md, «Для ста�
     expect(sp(NUMBERS_DP)).toBeGreaterThanOrEqual(13);
     expect(OPEN_BIG_DP).toBe(36);
   });
+});
+
+test('закрытая карта пропускает касания, открытую можно вызвать даже при виде целиком', () => {
+  for (const width of [360, 412]) {
+    const fit = fitScale(19, 19, width, 600);
+    expect(mapRect(19, 19, width, 600, fit)).toBeNull();
+    expect(inMap(null, width - 50, 50)).toBe(false);
+    expect(inMap(mapRect(19, 19, width, 600, fit, true), width - 50, 50)).toBe(true);
+  }
+});
+
+test('готовая вышивка сохраняет фактуру без изменения масштаба номеров', () => {
+  expect(showDetail(14, 1, true)).toBe(true);
+  expect(showDetail(6, 2, true)).toBe(true);
+  expect(showDetail(5, 2, true)).toBe(false);
+  expect(showDetail(14, 3, false)).toBe(false);
+  expect(showDetail(NUMBERS_DP, 1, false)).toBe(true);
 });

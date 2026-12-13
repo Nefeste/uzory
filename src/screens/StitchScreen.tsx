@@ -11,7 +11,7 @@ import { fieldOf } from '../canvas/shader';
 import { type CanvasApi, StitchCanvas } from '../canvas/StitchCanvas';
 import { DIGIT_FONT_SIZE } from '../canvas/textures';
 import { ThreadBar } from '../canvas/ThreadBar';
-import { currentHint, type HintAction, type HintId, hintsAfter, hintsPassed, strokeAction } from '../engine/hints';
+import { mouseHints, currentHint, type HintAction, type HintId, hintsAfter, hintsPassed, strokeAction } from '../engine/hints';
 import { type CanvasId, canvasLook, suitedCanvas } from '../engine/looks';
 import type { PackPicture } from '../engine/pack';
 import type { Pattern } from '../engine/pattern';
@@ -76,6 +76,15 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [panel, setPanel] = useState<'menu' | 'about' | null>(null);
   const [taps, setTaps] = useState(0);
+  const [showMap, setShowMap] = useState(false);
+  const [mouse, setMouse] = useState(() => Platform.OS === 'web' && typeof window !== 'undefined'
+    && !!window.matchMedia?.('(pointer: fine)').matches);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const detect = (event: PointerEvent) => setMouse(prev => mouseHints(event.pointerType, prev));
+    window.addEventListener('pointerdown', detect, true);
+    return () => window.removeEventListener('pointerdown', detect, true);
+  }, []);
   // законченная нить секунду стоит на месте с ✓ (docs/specs/2026-09-canvas.md, «Полоса нитей»)
   const [justDone, setJustDone] = useState<number | null>(null);
   // последний стежок: полоса нитей и «Где ещё?» гаснут, пока камера отходит ко всей работе
@@ -247,7 +256,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
     if (g) api.current?.flyTo(g);
   };
 
-  const hintText = hint ? (Platform.OS === 'web' ? T.stitch.hintsMouse : T.stitch.hints)[hint] : null;
+  const hintText = hint ? (mouse ? T.stitch.hintsMouse : T.stitch.hints)[hint] : null;
   const shown = line ?? (hintText ? { text: hintText } : null);
   // «Тайна»: до последнего стежка ни названия, ни «О картине», ни мини-карты, ни силуэта издалека
   const mystery = !!newMystery || !!session?.mystery;
@@ -276,7 +285,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
               pattern={pattern} stitched={session.state.stitched} selected={selected}
               mosaic={settings.style === 'mosaic'} hatch={settings.highlight === 'hatch'}
               bigNumbers={settings.bigNumbers} fill={settings.fill} font={font}
-              width={size.w} height={size.h} apiRef={api} dark={theme.dark} mystery={mystery}
+              width={size.w} height={size.h} apiRef={api} dark={theme.dark} mystery={mystery} showMap={showMap}
               initial={openCamera(pattern.w, pattern.h, size.w, size.h, settings.bigNumbers, session.at)}
               onStroke={onStroke} onForeign={onForeign} onPick={onPick} onFill={onFill} onTick={tick}
               onCamera={() => act('camera')}
@@ -340,11 +349,20 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
       </View>
       <Animated.View style={[styles.bar, hudStyle, finishing && styles.off]}>
         {/* «Где ещё?» — лупа и остаток нити в «пилюле» (разбор оформления 31.10.2026, 3.6) */}
-        <Pressable onPress={where} accessibilityRole="button" testID="where"
-          style={({ pressed }) => [styles.where, { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.8 : 1 }]}>
-          <Icon name="search" color={theme.text} size={20} />
-          <Txt bold style={styles.whereText}>{`${T.stitch.where} ${left}`}</Txt>
-        </Pressable>
+        <View style={styles.tools}>
+          <Pressable onPress={where} accessibilityRole="button" testID="where"
+            style={({ pressed }) => [styles.where, { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.8 : 1 }]}>
+            <Icon name="search" color={theme.text} size={20} />
+            <Txt bold style={styles.whereText}>{`${T.stitch.where} ${left}`}</Txt>
+          </Pressable>
+          {!mystery ? (
+            <Pressable onPress={() => setShowMap(open => !open)} accessibilityRole="button"
+              accessibilityState={{ expanded: showMap }} testID="toggle-map"
+              style={({ pressed }) => [styles.where, { backgroundColor: theme.surface, borderColor: showMap ? theme.accent : theme.border, opacity: pressed ? 0.8 : 1 }]}>
+              <Txt bold style={styles.whereText}>{showMap ? T.stitch.hideMap : T.stitch.map}</Txt>
+            </Pressable>
+          ) : null}
+        </View>
         {session ? (
           <ThreadBar threads={pattern.threads} left={session.state.left} selected={selected} stay={justDone}
             onSelect={(t) => { setSelected(t); setLine(null); }}
@@ -374,8 +392,9 @@ const styles = StyleSheet.create({
   panelLabel: { fontSize: 13, marginTop: 4 },
   aboutBody: { gap: 8 },
   bar: { paddingTop: 6 },
+  tools: { flexDirection: 'row', alignItems: 'center', paddingRight: 10 },
   where: {
-    alignSelf: 'flex-start', marginLeft: 10, marginBottom: 4, flexDirection: 'row', alignItems: 'center', gap: 8,
+    flexShrink: 1, marginLeft: 10, marginBottom: 4, flexDirection: 'row', alignItems: 'center', gap: 8,
     minHeight: 42, paddingHorizontal: 14, borderRadius: 21, borderWidth: 1,
   },
   whereText: { fontSize: 15 },

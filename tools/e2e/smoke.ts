@@ -762,10 +762,15 @@ try {
 
     // мини-карта (docs/specs/2026-09-canvas.md): узор уже не весь на экране — щелчок по мини-карте
     // у правого нижнего угла узора переносит камеру туда
+    const toggle = page.getByTestId('toggle-map');
+    await toggle.click();
+    await page.waitForTimeout(300);
     const map = mapRect(first.w, first.h, W, H, closer.s);
     const mp = map ? { x: map.x + map.w * 0.8, y: map.y + map.h * 0.85 } : null;
     const jumped = map && mp ? mapJump(map, mp.x, mp.y, closer.s, first.w, first.h, W, H) : closer;
     if (mp) await page.mouse.click(box.x + mp.x, box.y + mp.y);
+    await page.waitForTimeout(300);
+    await toggle.click();
     await page.waitForTimeout(300);
     check(!!map && await stitchAt(target(jumped, closer)), 'мини-карта: щелчок перенёс камеру к этому месту узора');
 

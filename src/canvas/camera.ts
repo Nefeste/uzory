@@ -3,6 +3,11 @@
 
 /** С этого размера клетки видны номера и работает кисть. */
 export const NUMBERS_DP = 18;
+/** В рамке нет мелких номеров. Отличить стежок от плитки можно уже на 12 физических пикселях. */
+export function showDetail(s: number, dpr: number, framed: boolean): boolean {
+  'worklet';
+  return s >= NUMBERS_DP || (framed && s * dpr >= 12);
+}
 /** Масштаб открытия; «Крупные номера» — крупнее. */
 export const OPEN_DP = 28;
 export const OPEN_BIG_DP = 36;
@@ -85,11 +90,11 @@ export interface MapRect {
 
 /**
  * Мини-карта — в правом верхнем углу канвы: внизу строка подсказок и полоса нитей. Её нет,
- * когда весь узор и так на экране.
+ * когда весь узор и так на экране, кроме явного запроса игрока.
  */
-export function mapRect(w: number, h: number, vw: number, vh: number, s: number): MapRect | null {
+export function mapRect(w: number, h: number, vw: number, vh: number, s: number, requested = false): MapRect | null {
   'worklet';
-  if (w * s <= vw && h * s <= vh) return null;
+  if (!requested && w * s <= vw && h * s <= vh) return null;
   const side = Math.min(MAP_DP, vw * 0.3, vh * 0.3);
   const k = side / Math.max(w, h);
   return { x: vw - MAP_MARGIN - MAP_PAD - w * k, y: MAP_MARGIN + MAP_PAD, w: w * k, h: h * k, k };
