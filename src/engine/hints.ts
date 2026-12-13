@@ -65,3 +65,10 @@ export function hintsPassed(done: readonly HintId[], from: HintId | null, to: Hi
   const out = new Set([...done, from]);
   return HINTS.filter((h) => out.has(h));
 }
+
+/** На гибридном экране подсказка следует за последним указателем. */
+export function mouseHints(pointer: string, fallback: boolean): boolean {
+  if (pointer === 'mouse') return true;
+  if (pointer === 'pen' || pointer === 'touch') return false;
+  return fallback;
+}

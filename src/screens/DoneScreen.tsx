@@ -51,6 +51,8 @@ const celebrated = new Set<string>();
  * уже этого (с поправкой на крупный шрифт телефона) кнопки встают одна под другой.
  */
 const ROW_MIN_DP = 390;
+// Длинная подпись в половине ряда на 412 dp обрезалась до «Повесить на ст…».
+const HANG_FULL_DP = 480;
 
 /** «Как вышивалось»: все стежки по порядку за replayMs — по кадрам, пачками; счётчик — не чаще 10 раз в секунду. */
 function playStitches(api: { current: CanvasApi | null }, cells: number[], onEnd: () => void, onCount: (k: number) => void): ReturnType<typeof setInterval> {
@@ -316,7 +318,7 @@ export function DoneScreen({ pattern, title, caption, workId, pic, gift, onNext,
           {onHang && onNext && !playing ? (
             // «Повесить на стену» — рядом с «Дальше», в одну строку: сцена на низком экране не теряет высоты
             <View style={styles.row}>
-              <Button kind="secondary" label={stacked ? T.svetlitsa.hangShort : T.svetlitsa.hang} onPress={onHang} testID="done-hang" style={styles.half} />
+              <Button kind="secondary" label={width < HANG_FULL_DP * Math.max(1, fontScale) ? T.svetlitsa.hangShort : T.svetlitsa.hang} onPress={onHang} testID="done-hang" style={styles.half} />
               <Button label={T.done.next} onPress={() => onNext(next())} testID="next" style={styles.half} />
             </View>
           ) : onNext ? <Button label={T.done.next} onPress={() => onNext(next())} testID="next" /> : null}

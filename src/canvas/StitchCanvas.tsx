@@ -18,7 +18,7 @@ import {
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import type { Pattern } from '../engine/pattern';
 import {
-  type Camera, clampScale, clampX, clampY, fitScale, inMap, MAP_FRAME, MAP_PAD, mapJump, type MapRect, mapRect, MAX_DP, NUMBERS_DP,
+  type Camera, showDetail, clampScale, clampX, clampY, fitScale, inMap, MAP_FRAME, MAP_PAD, mapJump, type MapRect, mapRect, MAX_DP, NUMBERS_DP,
   OPEN_BIG_DP, OPEN_DP, viewFit, wheelFactor, zoomAround,
 } from './camera';
 import { DARK, LIGHT } from '../ui/theme';
@@ -86,6 +86,8 @@ interface Props {
   opaque?: boolean;
   /** без кисти: только камера («Готово», повтор) */
   viewOnly?: boolean;
+  /** На рабочей канве карта открывается отдельно. В режиме «Тайна» её нет. */
+  showMap?: boolean;
   /** тёмная тема: поле за краем узора уходит в тень, виньетка сильнее, мини-карта — цветами темы */
   dark?: boolean;
   /** невышитое без номеров, бледным следом: повтор «Как вышивалось» */
@@ -197,7 +199,7 @@ function shaderPicture(
   'worklet';
   // сцена (разбор оформления 31.10.2026): виньетка по экрану — только у канвы с кистью, не на «Готово»
   const uniforms = uniformList({
-    w, h, gw: GLYPH_W, gh: GLYPH_H, cellPx: s * dpr, near: s >= NUMBERS_DP ? 1 : 0, selected,
+    w, h, gw: GLYPH_W, gh: GLYPH_H, cellPx: s * dpr, near: showDetail(s, dpr, !scene && ghost) ? 1 : 0, selected,
     mosaic: mosaic ? 1 : 0, hatch: hatch ? 1 : 0, gap: 0.5 / s,
     px0: pulse[0], py0: pulse[1], px1: pulse[2], py1: pulse[3], pulseT,
     vx: (vw / 2 - tx) / s, vy: (vh / 2 - ty) / s, vhx: scene ? vw / 2 / s : 0, vhy: vh / 2 / s, dark: dark ? 1 : 0,
@@ -416,6 +418,7 @@ export function StitchCanvas(props: Props) {
   const mosaic = useSharedValue(props.mosaic);
   const hatch = useSharedValue(props.hatch);
   const fillOn = useSharedValue(props.fill);
+  const mapOpen = useSharedValue(!!props.showMap);
   const pulse = useSharedValue([0, 0, -1, -1]);
   // начало пульсации «Где ещё?» по часам кадров; PULSE_NEXT — начать на ближайшем кадре
   const pulseStart = useSharedValue(-1);
@@ -463,6 +466,12 @@ export function StitchCanvas(props: Props) {
   useEffect(() => { mosaic.set(props.mosaic); }, [props.mosaic, mosaic]);
   useEffect(() => { hatch.set(props.hatch); }, [props.hatch, hatch]);
   useEffect(() => { fillOn.set(props.fill); }, [props.fill, fillOn]);
+  useEffect(() => { mapOpen.set(!!props.showMap); }, [props.showMap, mapOpen]);
+
+  const activeMap = (scale: number) => {
+    'worklet';
+    return viewOnly || mystery || !mapOpen.get() ? null : mapRect(w, h, vw, vh, scale, true);
+  };
 
   const { onStroke, onForeign, onPick, onFill, onCamera, onTick, onLive, onScriptDone, script } = props;
   const lastTick = useSharedValue(0);
@@ -511,7 +520,7 @@ export function StitchCanvas(props: Props) {
       const ps = pulseStart.get();
       const pt = ps < 0 ? -1 : (clock.get() - ps) / 1000;
       pic = shaderPicture(res.effect, cells!, res.pal, res.dig, w, h, cam.s, cam.tx, cam.ty, vw, vh, dpr,
-        sel.get(), mosaic.get(), hatch.get(), pulse.get(), pt, viewOnly || mystery ? null : mapRect(w, h, vw, vh, cam.s), dark, !viewOnly, ghost, mystery, look);
+        sel.get(), mosaic.get(), hatch.get(), pulse.get(), pt, activeMap(cam.s), dark, !viewOnly, ghost, mystery, look);
     }
     if (phase.get() >= 0) probe.get().build.push(nowMs() - t0);
     return pic;
@@ -609,7 +618,7 @@ export function StitchCanvas(props: Props) {
       const k = s.get();
       b.active = true;
       // мини-карта: касание — туда, палец по ней ведёт камеру; у «тайны» её нет
-      const map = viewOnly || mystery ? null : mapRect(w, h, vw, vh, k);
+      const map = activeMap(k);
       b.map = inMap(map, e.x, e.y);
       if (b.map && map) {
         b.far = false;
@@ -650,7 +659,7 @@ export function StitchCanvas(props: Props) {
       if (!b.moved && Math.hypot(e.x - b.startX, e.y - b.startY) > HOLD_DP) b.moved = true;
       if (b.map) {
         const k = s.get();
-        const map = mapRect(w, h, vw, vh, k);
+        const map = activeMap(k);
         if (map) {
           const c = mapJump(map, e.x, e.y, k, w, h, vw, vh);
           tx.set(c.tx);
