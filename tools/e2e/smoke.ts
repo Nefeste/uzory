@@ -1831,11 +1831,6 @@ try {
   const gb = (await page2.getByTestId('canvas').boundingBox())!;
   await page2.mouse.click(gb.x + gb.width / 2, gb.y + gb.height / 2);
   await page2.getByTestId('replay').waitFor({ timeout: 15_000 });
-  const replayBox = (await page2.getByTestId('replay').boundingBox())!;
-  const shareBox = (await page2.getByTestId('share').boundingBox())!;
-  const fb = (await page2.getByTestId('done-frame').boundingBox())!;
-  check(shareBox.y >= replayBox.y + replayBox.height - 1 && replayBox.width > 300 && fb.x >= 0 && fb.x + fb.width <= 360,
-    `узкий экран: «Как вышивалось» и «Поделиться» одна под другой, рамка в экране (${Math.round(fb.width)} × ${Math.round(fb.height)})`);
   // «Как вышивалось» большой картины (docs/specs/2026-09-library.md, критерий 3): от 8 до 12 секунд —
   // от появления «Пропустить» до возвращения «Как вышивалось», по кадрам страницы; в конце на канве —
   // все стежки, как до показа. Рамка «до» — когда она перестала меняться: только что законченная работа
@@ -1851,6 +1846,22 @@ try {
     if (next.equals(frameBefore)) break;
     frameBefore = next;
   }
+  // На v1.1.1 три отдельных замера могли попасть в разные кадры подъёма панели.
+  // Читаем все координаты одним вызовом после стабилизации рамки. Важно проверить
+  // и высоту внутри сцены: overflow скрывает вышедшую за край часть работы.
+  const [replayBox, shareBox, fb, stage] = await page2.evaluate(() =>
+    ['replay', 'share', 'done-frame', 'done-stage'].map((id) => {
+      const el = document.querySelector(`[data-testid="${id}"]`);
+      if (!el) throw new Error(`Не найден ${id}`);
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return { x, y, width, height };
+    }));
+  check(shareBox.y >= replayBox.y + replayBox.height - 1 && replayBox.width > 300 && shareBox.width > 300
+    && replayBox.height > 0 && shareBox.height > 0,
+    `узкий экран: «Как вышивалось» и «Поделиться» одна под другой ${JSON.stringify({ replayBox, shareBox })}`);
+  check(fb.width > 0 && fb.height > 0 && fb.x >= Math.max(0, stage.x) && fb.y >= Math.max(0, stage.y)
+    && fb.x + fb.width <= Math.min(360, stage.x + stage.width) && fb.y + fb.height <= Math.min(640, stage.y + stage.height),
+    `узкий экран: вся рамка внутри сцены и экрана ${JSON.stringify({ fb, stage })}`);
   const shown = (id: string) => page2.waitForFunction((t) => !!document.querySelector(`[data-testid="${t}"]`), id, { polling: 'raf', timeout: 20_000 })
     .then(() => Date.now(), () => NaN);
   await page2.getByTestId('replay').click();

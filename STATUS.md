@@ -1,6 +1,6 @@
 # Состояние «Узоров»
 
-**Версия:** 1.1.1 (versionCode 5) — первая вышивка, исправления по первой оценке критика. Сборка для проверки, без тега. Предыдущая версия 1.1.0 — «Светлица»: готовые работы на стенах комнаты ([спецификация](docs/specs/2026-11-svetlitsa.md)); тег `v1.1.0` — 13.11.2026, [релиз](https://github.com/Nefeste/uzory/releases/tag/v1.1.0) `uzory-77.apk` (сборка 77); в RuStore — 1.0.1 с 7 ноября 2026 года: <https://www.rustore.ru/catalog/app/games.gornitsa.uzory>.
+**Версия:** 1.1.2 (versionCode 6) — готовая работа на невысоком экране, без тега. На [теге 1.1.1](https://github.com/Nefeste/uzory/actions/runs/49101682980) APK собран, выпуск пропущен из-за проверки «Готово». Предыдущая версия 1.1.0 — «Светлица»: готовые работы на стенах комнаты ([спецификация](docs/specs/2026-11-svetlitsa.md)); тег `v1.1.0` — 13.11.2026, [релиз](https://github.com/Nefeste/uzory/releases/tag/v1.1.0) `uzory-77.apk` (сборка 77); в RuStore — 1.0.1 с 7 ноября 2026 года: <https://www.rustore.ru/catalog/app/games.gornitsa.uzory>.
 На телефоне — как в RuStore, без «Для проверки»; «Лист узоров» и замеры — в закрытой веб-версии <https://gornitsa.games/uzory/test/>.
 
 **Этап:** после выхода 1.0 — неделя наблюдения, наборы недели (шаг 10 [`store/release.md`](store/release.md)). Решение владельца 02.11.2026:

@@ -10,6 +10,17 @@ const inside = (a: Rect, b: Rect) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.
 const spec = { w: 40, h: 30, hoop: false, mat: true, hang: false, carved: false };
 
 describe('сцена «Готово»', () => {
+  test('на короткой сцене большая картина целиком видна и с резной рамой, и с подвесом', () => {
+    const area = { x: 0, y: 0, w: 360, h: 240 };
+    for (const hang of [false, true]) for (const carved of [false, true]) {
+      const L = stageLayout({ ...spec, w: 324, h: 360, hang, carved }, area.w, area.h, MAX_DP, MARGIN_DP);
+      expect(inside(L.frame, area)).toBe(true);
+      expect(L.s).toBeGreaterThan(0);
+      expect(L.cloth.w).toBeGreaterThan(2 * MARGIN_DP);
+      expect(L.cloth.h).toBeGreaterThan(2 * MARGIN_DP);
+    }
+  });
+
   test('рама ⊃ паспарту ⊃ ткань, в сцене и с полем; между ними — толщина рамы и паспарту', () => {
     const L = stageLayout(spec, 400, 500, MAX_DP, MARGIN_DP);
     expect(inside(L.cloth, L.mat)).toBe(true);

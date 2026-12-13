@@ -268,7 +268,7 @@ export function DoneScreen({ pattern, title, caption, workId, pic, gift, onNext,
     <Screen title={T.done.title} onBack={onBack}
       right={<Button small kind="ghost" label={T.done.settings} onPress={onSettings} testID="done-settings" />}>
       <View style={styles.body}>
-        <View style={[styles.stage, { backgroundColor: theme.bg }]} onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+        <View testID="done-stage" style={[styles.stage, { backgroundColor: theme.bg }]} onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
           {area && font && session && L ? (
             <Animated.View entering={fresh ? FadeIn.duration(450) : undefined} style={styles.scene}>
               {sceneUri ? <Image source={{ uri: sceneUri }} style={{ position: 'absolute', left: 0, top: 0, width: area.w, height: area.h }} testID="done-scene" /> : null}
@@ -287,44 +287,46 @@ export function DoneScreen({ pattern, title, caption, workId, pic, gift, onNext,
             </View>
           ) : null}
         </View>
-        <Animated.View entering={fresh ? FadeInDown.duration(350).delay(200) : undefined} style={styles.info}>
-          <Txt title style={styles.title}>{title}</Txt>
-          {caption ? <Txt dim style={styles.caption}>{caption}</Txt> : null}
-          {gift?.note && !playing ? (
-            <View style={[styles.giftNote, { borderColor: theme.border, backgroundColor: theme.surface }]} testID="done-gift-note">
-              <Txt dim style={styles.caption}>{T.gift.noteBy(gift.from)}</Txt>
-              <Txt>{gift.note}</Txt>
+        <ScrollView style={styles.actions} testID="done-actions">
+          <Animated.View entering={fresh ? FadeInDown.duration(350).delay(200) : undefined} style={styles.info}>
+            <Txt title style={styles.title}>{title}</Txt>
+            {caption ? <Txt dim style={styles.caption}>{caption}</Txt> : null}
+            {gift?.note && !playing ? (
+              <View style={[styles.giftNote, { borderColor: theme.border, backgroundColor: theme.surface }]} testID="done-gift-note">
+                <Txt dim style={styles.caption}>{T.gift.noteBy(gift.from)}</Txt>
+                <Txt>{gift.note}</Txt>
+              </View>
+            ) : null}
+            {session ? (
+              playing
+                ? <Txt dim testID="replay-count">{T.done.replayCount(count, order.length)}</Txt>
+                : <Txt dim testID="done-stats">{T.done.stats(order.length, session.minutes)}</Txt>
+            ) : null}
+            {note ? <Txt style={{ color: theme.danger }}>{note}</Txt> : null}
+            <View style={[styles.row, stacked && styles.stacked]}>
+              {playing
+                ? <Button kind="secondary" label={T.done.skip} onPress={skip} testID="skip" style={stacked ? undefined : styles.half} />
+                : <Button kind="secondary" label={T.done.replay} onPress={replay} testID="replay" style={stacked ? undefined : styles.half} />}
+              <Button kind="secondary" label={sharing ? T.done.sharing : T.done.share} onPress={() => void share()} disabled={!session || !font || !titleFont || !textFont || sharing}
+                testID="share" style={stacked ? undefined : styles.half} />
             </View>
-          ) : null}
-          {session ? (
-            playing
-              ? <Txt dim testID="replay-count">{T.done.replayCount(count, order.length)}</Txt>
-              : <Txt dim testID="done-stats">{T.done.stats(order.length, session.minutes)}</Txt>
-          ) : null}
-          {note ? <Txt style={{ color: theme.danger }}>{note}</Txt> : null}
-          <View style={[styles.row, stacked && styles.stacked]}>
-            {playing
-              ? <Button kind="secondary" label={T.done.skip} onPress={skip} testID="skip" style={stacked ? undefined : styles.half} />
-              : <Button kind="secondary" label={T.done.replay} onPress={replay} testID="replay" style={stacked ? undefined : styles.half} />}
-            <Button kind="secondary" label={sharing ? T.done.sharing : T.done.share} onPress={() => void share()} disabled={!session || !font || !titleFont || !textFont || sharing}
-              testID="share" style={stacked ? undefined : styles.half} />
-          </View>
-          {session && !playing ? <CanvasPicker value={canvas.id} onChange={pickCanvas} testID="done-canvas" /> : null}
-          {pic && hasAbout(pic) ? <Button kind="ghost" small label={T.done.about} onPress={() => setAbout(!about)} testID="done-about" /> : null}
-          {onSign && session && !playing && !signed ? (
-            <Button kind="ghost" small label={sign ? T.done.signMore : T.done.sign} onPress={onSign} testID="done-sign" />
-          ) : null}
-          {onLooks ? <Button kind="ghost" small label={T.done.looks} onPress={onLooks} testID="done-looks" /> : null}
-          {onHang && onNext && !playing ? (
-            // «Повесить на стену» — рядом с «Дальше», в одну строку: сцена на низком экране не теряет высоты
-            <View style={styles.row}>
-              <Button kind="secondary" label={width < HANG_FULL_DP * Math.max(1, fontScale) ? T.svetlitsa.hangShort : T.svetlitsa.hang} onPress={onHang} testID="done-hang" style={styles.half} />
-              <Button label={T.done.next} onPress={() => onNext(next())} testID="next" style={styles.half} />
-            </View>
-          ) : onNext ? <Button label={T.done.next} onPress={() => onNext(next())} testID="next" /> : null}
-          {onAgain ? <Button label={T.done.again} onPress={onAgain} testID="done-again" /> : null}
-          {offer ? <Button kind="ghost" small label={T.plus.offer} onPress={onPlus} testID="done-plus" /> : null}
-        </Animated.View>
+            {session && !playing ? <CanvasPicker value={canvas.id} onChange={pickCanvas} testID="done-canvas" /> : null}
+            {pic && hasAbout(pic) ? <Button kind="ghost" small label={T.done.about} onPress={() => setAbout(!about)} testID="done-about" /> : null}
+            {onSign && session && !playing && !signed ? (
+              <Button kind="ghost" small label={sign ? T.done.signMore : T.done.sign} onPress={onSign} testID="done-sign" />
+            ) : null}
+            {onLooks ? <Button kind="ghost" small label={T.done.looks} onPress={onLooks} testID="done-looks" /> : null}
+            {onHang && onNext && !playing ? (
+              // «Повесить на стену» — рядом с «Дальше», в одну строку: сцена на низком экране не теряет высоты
+              <View style={styles.row}>
+                <Button kind="secondary" label={width < HANG_FULL_DP * Math.max(1, fontScale) ? T.svetlitsa.hangShort : T.svetlitsa.hang} onPress={onHang} testID="done-hang" style={styles.half} />
+                <Button label={T.done.next} onPress={() => onNext(next())} testID="next" style={styles.half} />
+              </View>
+            ) : onNext ? <Button label={T.done.next} onPress={() => onNext(next())} testID="next" /> : null}
+            {onAgain ? <Button label={T.done.again} onPress={onAgain} testID="done-again" /> : null}
+            {offer ? <Button kind="ghost" small label={T.plus.offer} onPress={onPlus} testID="done-plus" /> : null}
+          </Animated.View>
+        </ScrollView>
         {/* «О картине» — поверх всего экрана, а не только работы: на узком телефоне ей там тесно */}
         {about && pic ? (
           <Pressable style={styles.backdrop} onPress={() => setAbout(false)} accessibilityLabel={T.stitch.close}>
@@ -343,7 +345,9 @@ export function DoneScreen({ pattern, title, caption, workId, pic, gift, onNext,
 
 const styles = StyleSheet.create({
   body: { flex: 1 },
-  stage: { flex: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  // На коротком экране длинное название и кнопки прокручиваются отдельно от работы.
+  actions: { flexGrow: 0, flexShrink: 1 },
+  stage: { flex: 1, minHeight: 240, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   // сцена во всю площадь: картинка стены и рамы, поверх — канва в окне
   scene: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 },
   inset: { position: 'absolute', pointerEvents: 'none', boxShadow: 'inset 1px 2px 4px rgba(20, 14, 8, 0.45)' },
