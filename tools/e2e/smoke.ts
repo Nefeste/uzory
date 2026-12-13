@@ -829,7 +829,12 @@ try {
     }
   }
   check(whereHint.includes('Где ещё?'), 'у нити меньше десяти клеток — подсказка про «Где ещё?»');
-  await page.getByTestId('replay').waitFor({ timeout: 15_000 });
+  // На теге v1.1.2 кнопка повтора уже была видна, когда рамки ещё не было.
+  // DoneScreen ждёт загрузку работы, шрифта и размер сцены. У обоих ожиданий один бюджет.
+  await Promise.all([
+    page.getByTestId('replay').waitFor({ state: 'visible', timeout: 15_000 }),
+    page.getByTestId('done-frame').waitFor({ state: 'visible', timeout: 15_000 }),
+  ]);
   check(await page.getByTestId('done-frame').isVisible(), 'последний стежок — экран «Готово», работа в рамке');
   // время на «Готово» — минуты со стежками, а не от начала работы до конца (docs/08-game-design.md,
   // «Готово»): между заходами на первую картинку сценарий слушал музыку и открывал лист
