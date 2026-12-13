@@ -67,7 +67,9 @@ export function stageLayout(spec: SceneSpec, areaW: number, areaH: number, maxCe
   const t = spec.carved ? STAGE.carved : STAGE.frame;
   const m = spec.mat ? STAGE.mat : 0;
   const edge = t + m + margin;
-  const s = Math.max(0.5, Math.min(maxCell, (aw - 2 * edge) / spec.w, (ah - 2 * edge) / spec.h));
+  // Просмотр допускает доли точки на клетку (viewFit). Нижний предел в 0,5 обрезал
+  // большие картины на короткой сцене. Оставляем хотя бы одну точку по длинной стороне.
+  const s = Math.max(1 / Math.max(spec.w, spec.h), Math.min(maxCell, (aw - 2 * edge) / spec.w, (ah - 2 * edge) / spec.h));
   const cw = Math.max(1, Math.floor(spec.w * s + 2 * margin));
   const ch = Math.max(1, Math.floor(spec.h * s + 2 * margin));
   const fw = cw + 2 * (t + m);
