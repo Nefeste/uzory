@@ -1000,10 +1000,11 @@ try {
       const pt = await cellPoint(page, koltsa, i);
       await doubleTap(page, pt.x, pt.y);
       await page.waitForTimeout(400);
-      if (group.length === 84) {
+      if (group.length === 84 || group.length === 68) {
         const prompt = (await page.getByTestId('dialog').innerText({ timeout: 6000 })).replace(/\s+/g, ' ');
         const percent = Math.floor(filled.reduce((n, v) => n + v, 0) * 100 / 221);
-        check(prompt.includes('83 клетки') && prompt.includes(percent + ' %'), 'большое кольцо — ' + prompt);
+        const expected = group.length === 84 ? '83 клетки' : '67 клеток';
+        check(prompt.includes(expected) && prompt.includes(percent + ' %'), 'большое кольцо — ' + prompt);
         await page.getByTestId('dialog-accept').click();
         await page.waitForTimeout(400);
       } else {
@@ -2204,10 +2205,20 @@ try {
     await zp.getByTestId(`thread-${t + 1}`).click();
     for (let i = 0; i < first.cells.length; i++) {
       if (first.cells[i] !== t || zFilled[i]) continue;
-      for (const c of fillRegion(first, zFilled, i)) zFilled[c] = 1;
+      const group = fillRegion(first, zFilled, i);
+      for (const c of group) zFilled[c] = 1;
       const pt = await cellPoint(zp, first, i);
       await doubleTap(zp, pt.x, pt.y);
       await zp.waitForTimeout(400);
+      if (group.length === 44) {
+        const prompt = (await zp.getByTestId('dialog').innerText({ timeout: 6000 })).replace(/\s+/g, ' ');
+        const percent = Math.floor(zFilled.reduce((n, v) => n + v, 0) * 100 / 157);
+        check(prompt.includes('43 клетки') && prompt.includes(percent + ' %'), 'зелёный ромб без приближения — ' + prompt);
+        await zp.getByTestId('dialog-accept').click();
+        await zp.waitForTimeout(400);
+      } else {
+        check(!(await zp.getByTestId('dialog').isVisible()), 'малая деталь без вопроса, клеток ' + group.length);
+      }
     }
   }
   await zp.getByTestId(`thread-${biggest + 1}`).click();

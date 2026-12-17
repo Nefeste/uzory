@@ -1,6 +1,6 @@
 import type { Browser, Page } from 'playwright';
 
-/** Первый контур, экран 360 × 740. Повтор P02–P03 проверки 1.1.7 без доступа к каталогу. */
+/** Оба контура, экран 360 × 740. Повтор P02–P03 проверки 1.1.7 и P11–P12 проверки 1.1.8 без доступа к каталогу. */
 export async function checkFirstFill(browser: Browser, base: string, check: (ok: boolean, what: string) => void,
   capture?: (page: Page, name: string) => Promise<void>) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
@@ -65,6 +65,43 @@ export async function checkFirstFill(browser: Browser, base: string, check: (ok:
     await capture?.(page, 'resume');
     check(saved === 64 && await percent() === 46 && !await id('dialog').count() && !errors.length,
       `контур и крест после перезагрузки без каталога — ${await percent()} %, осталось ${saved}, ошибок ${errors.length}`);
+
+    // После углового креста воспроизводим положение P11 перед вторым контуром.
+    await double(348, 134);
+    await wait(650);
+    check(!await id('dialog').count() && await left() === 59 && await percent() === 49,
+      'зелёный уголок без вопроса — 49 %, осталось ' + await left());
+    await page.reload();
+    await open();
+    await capture?.(page, 'green');
+    check(await left() === 59 && await percent() === 49, 'уголок после перезагрузки — осталось ' + await left());
+    const question = async () => (await id('dialog').innerText({ timeout: 6000 })).replace(/\s+/g, ' ');
+    await double(179, 161);
+    const green = await question();
+    await capture?.(page, 'offer');
+    await id('dialog-decline').tap();
+    await wait(600);
+    const after = await left();
+    await capture?.(page, 'declined');
+    check(green.includes('43 клетки') && green.includes('77 %') && after === 58 && await percent() === 50,
+      'второй контур, вручную — 59 → ' + after + ', ' + green);
+    await id('thread-3').tap();
+    await wait(500);
+    check(await left() === 20, 'золотая нить — осталось ' + await left());
+    await id('thread-2').tap();
+    await wait(550);
+    check(await left() === 58 && !await id('dialog').count(), 'зелёная нить после возврата — осталось ' + await left());
+    await double(179, 161);
+    const again = await question();
+    await id('dialog-accept').tap();
+    await wait(900);
+    await capture?.(page, 'accepted');
+    check(again === green && await left() === 15 && await percent() === 77, 'повтор второго контура — ' + again);
+    await page.reload();
+    await open();
+    await capture?.(page, 'saved');
+    check(await left() === 15 && await percent() === 77 && !await id('dialog').count() && !errors.length,
+      'оба контура без каталога — ' + await percent() + ' %, осталось ' + await left() + ', ошибок ' + errors.length);
   } finally {
     await ctx.close();
   }

@@ -4,11 +4,14 @@ import { fillPreview, fillRegion } from '../../src/engine/regions';
 import { Stitching } from '../../src/engine/work';
 import { ru } from '../../src/i18n/ru';
 
-test('выбор нужен от 32 новых стежков и от трети всей работы одновременно', () => {
+test('выбор нужен от 32 новых стежков и от четверти всей работы одновременно', () => {
   expect(fillPreview(93, 1, 31)).toBeNull();
   expect(fillPreview(96, 1, 32)).toBe(34);
-  expect(fillPreview(97, 1, 32)).toBeNull();
-  expect(fillPreview(301, 1, 100)).toBeNull();
+  expect(fillPreview(97, 1, 32)).toBe(34);
+  expect(fillPreview(128, 1, 32)).toBe(25);
+  expect(fillPreview(129, 1, 32)).toBeNull();
+  expect(fillPreview(301, 1, 100)).toBe(33);
+  expect(fillPreview(401, 1, 100)).toBeNull();
   expect(fillPreview(300, 1, 100)).toBe(33);
   expect(fillPreview(449, 1, 294)).toBe(65);
   expect(fillPreview(449, 2, 293)).toBe(65);
@@ -19,9 +22,18 @@ test('на короткой работе контур предлагает вы�
   expect(fillPreview(157, 1, 67)).toBe(43);
   expect(fillPreview(157, 4, 64)).toBe(43);
   expect(fillPreview(157, 15, 53)).toBe(43);
-  expect(fillPreview(157, 16, 52)).toBeNull();
+  expect(fillPreview(157, 16, 52)).toBe(43);
   expect(fillPreview(157, 69, 4)).toBeNull();
   expect(fillPreview(221, 1, 83)).toBe(38);
+});
+
+test('зелёный ромб после уголка и после нескольких ручных стежков', () => {
+  expect(fillPreview(157, 79, 43)).toBe(77);
+  expect(fillPreview(157, 82, 40)).toBe(77);
+  expect(fillPreview(157, 83, 39)).toBeNull();
+  expect(fillPreview(157, 122, 0)).toBeNull();
+  expect(fillPreview(221, 1, 67)).toBe(30);
+  expect(fillPreview(221, 1, 43)).toBeNull();
 });
 
 test('выбор не пишет стежки, прежняя клетка соединяет половины, повтор не добавляет клеток', () => {

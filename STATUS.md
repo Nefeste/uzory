@@ -1,6 +1,6 @@
 # Состояние «Узоров»
 
-**Версия:** 1.1.8 (versionCode 12) — выбор темпа на коротких работах, без тега. [Повтор Android для 1.1.2 прошёл](https://github.com/Nefeste/uzory/actions/runs/49110682224). В [RuStore](https://www.rustore.ru/catalog/app/games.gornitsa.uzory) на 17 декабря — 1.0.1.
+**Версия:** 1.1.9 (versionCode 13) — выбор темпа на обоих контурах, без тега. [Повтор Android для 1.1.2 прошёл](https://github.com/Nefeste/uzory/actions/runs/49110682224). В [RuStore](https://www.rustore.ru/catalog/app/games.gornitsa.uzory) на 17 декабря — 1.0.1.
 На телефоне — как в RuStore, без «Для проверки»; «Лист узоров» и замеры — в закрытой веб-версии <https://gornitsa.games/uzory/test/>.
 
 **Этап:** после выхода 1.0 — неделя наблюдения, наборы недели (шаг 10 [`store/release.md`](store/release.md)). Решение владельца 02.11.2026:
