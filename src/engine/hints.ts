@@ -3,8 +3,8 @@
 // Сделанное запоминается (src/state/player.tsx): закрыли на середине — подсказки идут дальше
 // с той же. Кто уже сделал то, о чём подсказка, ещё до неё, — её не увидит.
 
-export type HintId = 'start' | 'brush' | 'zoom' | 'where';
-export const HINTS: readonly HintId[] = ['start', 'brush', 'zoom', 'where'];
+export type HintId = 'start' | 'fill' | 'brush' | 'zoom' | 'where';
+export const HINTS: readonly HintId[] = ['start', 'fill', 'brush', 'zoom', 'where'];
 
 /** Стежков касаниями до подсказки про кисть. */
 export const HINT_TAPS = 5;
@@ -18,6 +18,8 @@ export interface HintState {
   done: readonly HintId[];
   /** стежков касаниями с открытия экрана */
   taps: number;
+  /** Заливка включена на первой картинке. */
+  teachFill?: boolean;
   percent: number;
   /** клеток выбранной нити осталось */
   left: number;
@@ -34,14 +36,16 @@ export function currentHint(s: HintState): HintId | null {
   if (open('where') && s.left > 0 && s.left < HINT_WHERE_LEFT) return 'where';
   if (open('zoom') && s.percent >= HINT_HALF) return 'zoom';
   if (open('brush') && s.taps >= HINT_TAPS) return 'brush';
+  if (s.teachFill && s.left > 1 && open('fill')) return 'fill';
   return null;
 }
 
 /** Что делает игрок — и какие подсказки после этого больше не нужны. */
-export type HintAction = 'tap' | 'brush' | 'camera' | 'where';
+export type HintAction = 'tap' | 'fill' | 'brush' | 'camera' | 'where';
 
 const DONE_BY: Record<HintAction, readonly HintId[]> = {
   tap: ['start'],
+  fill: ['start', 'fill'],
   brush: ['start', 'brush'],
   camera: ['zoom'],
   where: ['where'],

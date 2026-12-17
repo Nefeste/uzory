@@ -7,6 +7,26 @@ import { normalizePlayer } from '../../src/engine/player';
 describe('подсказки', () => {
   const at = (done: HintId[], taps = 0, percent = 0, left = 50) => currentHint({ done, taps, percent, left });
 
+  test('заливка после стежка и проводки, только когда доступна и есть что заполнять', () => {
+    const state = { done: hintsAfter([], 'tap'), taps: 1, percent: 1, left: 72, teachFill: true };
+    expect(currentHint({ ...state, done: [] })).toBe('start');
+    expect(currentHint(state)).toBe('fill');
+    expect(currentHint({ ...state, done: hintsAfter([], 'brush') })).toBe('fill');
+    expect(currentHint({ ...state, teachFill: false })).toBeNull();
+    expect(currentHint({ ...state, left: 1, done: ['start', 'where'] })).toBeNull();
+    expect(currentHint({ ...state, left: 0 })).toBeNull();
+    expect(currentHint({ ...state, left: 4 })).toBe('where');
+    expect(currentHint({ ...state, taps: HINT_TAPS })).toBe('brush');
+    expect(currentHint({ ...state, percent: HINT_HALF })).toBe('zoom');
+  });
+
+  test('успешную заливку помним после перезапуска, старое сохранение читается', () => {
+    const old = normalizePlayer({ hints: ['start', 'brush'] }, '2026-12-17');
+    const saved = normalizePlayer({ hints: hintsAfter(old.hints, 'fill') }, '2026-12-17');
+    expect(saved.hints).toEqual(['start', 'fill', 'brush']);
+    expect(currentHint({ done: saved.hints, teachFill: true, left: 32, percent: 10, taps: 0 })).toBeNull();
+  });
+
   test('первая картинка по порядку: касание → кисть → два пальца → «Где ещё?»', () => {
     let done: HintId[] = [];
     // открыли экран — «коснитесь клетки»; касание её снимает

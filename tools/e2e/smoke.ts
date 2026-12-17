@@ -595,6 +595,7 @@ try {
   check(leftFill === left0 - region.length, `двойное касание залило область: ${left0 - leftFill} из ${region.length} клеток`);
   await page.waitForTimeout(300); // следующее касание — уже не третье подряд
   check((await page.getByTestId('hint-start').count()) === 0, 'подсказка про клетку ушла после стежка');
+  check((await page.getByTestId('hint-fill').count()) === 0, 'после успешной заливки совет о ней больше не нужен');
 
   // музыка начинается с первого стежка — тихо, и нарастает (docs/08-game-design.md, «Звук и музыка»).
   // Громкость — по времени от начала пьесы, а не на момент проверки: на медленной машине (раннер GitHub)
@@ -1993,6 +1994,30 @@ try {
   await off.getByTestId('back').click();
   await off.getByTestId('home-library').waitFor();
   const offNet = await off.getByTestId('home-net').count();
+
+  // Возвращаемся со всё ещё недоступным каталогом. Проверяем и место стежка, и возможность шить дальше.
+  await off.reload();
+  const resumeFirst = off.getByTestId('first-stitch');
+  await resumeFirst.waitFor({ timeout: 30_000 });
+  check((await resumeFirst.innerText()).startsWith('Продолжить'), 'без сети после перезагрузки первая работа предлагает продолжить');
+  await resumeFirst.click();
+  await off.getByTestId('thread-1').waitFor({ timeout: 30_000 });
+  const savedLeft = await offLeft();
+  const fillTip = off.getByTestId('hint-fill');
+  await fillTip.waitFor({ timeout: 5000 });
+  check((await fillTip.innerText()).includes('Один щелчок'), 'после одиночного стежка и возврата виден совет о заливке для мыши');
+  const sewn = await cellPoint(off, first, one.cell);
+  await off.mouse.click(sewn.x, sewn.y);
+  const sameLeft = await offLeft();
+  const nextCell = await cellPoint(off, first, one.cell + 1);
+  await off.mouse.click(nextCell.x, nextCell.y);
+  await off.waitForFunction((n) => Number(document.querySelector('[data-testid="where"]')?.textContent?.match(/(\d+)\s*$/)?.[1]) === n - 1,
+    one.after, { timeout: 5000 }).catch(() => {});
+  const nextLeft = await offLeft();
+  check(first.cells[one.cell + 1] === one.t && savedLeft === one.after && sameLeft === savedLeft && nextLeft === savedLeft - 1,
+    `без сети после перезагрузки: сохранено, та же клетка, соседняя — ${savedLeft} → ${sameLeft} → ${nextLeft}`);
+  await off.getByTestId('back').click();
+  await off.getByTestId('home-library').waitFor();
 
   // картинка дня — та, что по календарю встроенного набора на сегодня
   const builtin = openPack(basePack);
