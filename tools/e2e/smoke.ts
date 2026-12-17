@@ -33,6 +33,7 @@ import { utf8Encode } from '../../src/engine/utf8';
 import { buildAll } from '../content/build';
 import { type BuiltCatalog, makeCatalog, signJson } from '../content/catalog';
 import { checkThreadBar } from './thread-bar';
+import { checkZoomTap } from './zoom-tap';
 import { type MediaEvent, musicRise, riseInTime } from './music-rise';
 import { E2E_SECRET, e2ePack } from './net';
 import { allButLast, seed, seedDone, seedWork, seedWorks } from './seed';
@@ -2077,6 +2078,7 @@ try {
     `без сети: главная без строки о сети, в консоли — только отказы сети${offErrors.length ? `; ошибки: ${offErrors.slice(0, 3).join(' | ')}` : ''}`);
   await ctxOff.close();
   await checkThreadBar(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
+  await checkZoomTap(browser, base, first, check);
 
   // пальцы (docs/specs/2026-09-canvas.md, «Жесты», критерий 2) — касания через CDP: касание клетки
   // вышивает её сразу; второй палец в первые 100 мс — это был масштаб: стежка нет, канва как была;

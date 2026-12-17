@@ -22,6 +22,7 @@ import {
   OPEN_BIG_DP, OPEN_DP, viewFit, wheelFactor, zoomAround,
 } from './camera';
 import { DARK, LIGHT } from '../ui/theme';
+import { DOUBLE_TAP_MS, HOLD_DP, repeatsZoomTap } from './zoomTap';
 import { canvasEffect } from './effect';
 import { CANVASES, type CanvasLook, canvasLook, type Rgb } from '../engine/looks';
 import { type CanvasUniforms, canvasUniforms, fieldOf, uniformList } from './shader';
@@ -137,12 +138,13 @@ interface Brush {
   map: boolean;
   lastTapT: number;
   lastTapCell: number;
+  zoomUp: number;
+  zoomX: number;
+  zoomY: number;
 }
 
 const WEB = Platform.OS === 'web';
-const HOLD_DP = 6;
 const TWO_FINGER_MS = 100;
-const DOUBLE_TAP_MS = 250;
 const FLUSH_MS = 1000;
 /**
  * Взмах по инерции — продолжение пальца игрока, а не украшение: «Меньше движения» (src/state/motion.ts) его не
@@ -430,6 +432,7 @@ export function StitchCanvas(props: Props) {
   const brush = useSharedValue<Brush>({
     active: false, thread: -1, cells: [], pending: [], startX: 0, startY: 0, lastX: 0, lastY: 0,
     startT: 0, downT: -1, sentT: 0, moved: false, hold: false, firstCell: -1, far: false, map: false, lastTapT: -1e9, lastTapCell: -1,
+    zoomUp: -1e9, zoomX: 0, zoomY: 0,
   });
   const probe = useSharedValue<BenchResult>({ pan: [], zoom: [], brush: [], handler: [], texture: [], build: [], stitches: 0 });
   const phase = useSharedValue(-1);
@@ -611,17 +614,26 @@ export function StitchCanvas(props: Props) {
     })
     .onBegin((e) => {
       'worklet';
+      const b = brush.get();
+      const t = nowMs();
+      const tapT = WEB ? input.down : t;
+      // У второго касания того же жеста под пальцем уже может оказаться другая клетка.
+      // Проверяем до остановки камеры. Мини-карта всегда принимает отдельное действие.
+      const repeat = repeatsZoomTap(tapT - b.zoomUp, e.x - b.zoomX, e.y - b.zoomY);
+      b.zoomUp = -1e9;
+      if (repeat && !inMap(activeMap(s.get()), e.x, e.y)) {
+        b.active = false;
+        return;
+      }
       // касание посреди полёта камеры останавливает и масштаб, а не только сдвиг: иначе масштаб
       // доезжал отдельно, и камера вставала не туда (разбор оформления 31.10.2026, Б16)
       cancelAnimation(s);
       cancelAnimation(tx);
       cancelAnimation(ty);
-      const b = brush.get();
       if (b.hold) {
         b.hold = false;
         flush(true);
       }
-      const t = nowMs();
       const k = s.get();
       b.active = true;
       b.downT = WEB ? input.down : -1;
@@ -653,7 +665,6 @@ export function StitchCanvas(props: Props) {
       if (b.far) return;
       const cell = b.firstCell;
       // двойное касание — по времени самих касаний (в вебе — время события, см. `input`)
-      const tapT = WEB ? input.down : t;
       if (cell >= 0 && fillOn.get() && onFill && tapT - b.lastTapT < DOUBLE_TAP_MS && cell === b.lastTapCell && bytes.get()[cell * 4] === b.thread) {
         b.lastTapT = -1e9;
         scheduleOnRN(onFill, cell);
@@ -706,6 +717,10 @@ export function StitchCanvas(props: Props) {
         const k = s.get();
         if (!b.moved) {
           if (viewOnly) return;
+          b.zoomUp = WEB ? input.up : nowMs();
+          b.zoomX = e.x;
+          b.zoomY = e.y;
+          b.lastTapCell = -1;
           // касание далеко — приблизить это место до масштаба открытия
           const target = OPEN_DP;
           const cx = (e.x - tx.get()) / k;
@@ -1091,4 +1106,3 @@ export function frameSummary(a: number[]): { n: number; p50: number; p95: number
     worst: s[s.length - 1],
   };
 }
-
