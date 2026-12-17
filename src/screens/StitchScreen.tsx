@@ -158,7 +158,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   const left = session ? session.state.left[selected] : 0;
   const done = player.player.hints;
   const hint: HintId | null = settings.hints && player.loaded && session && !session.state.finished
-    ? currentHint({ done, taps, percent, left }) : null;
+    ? currentHint({ done, taps, percent, left, teachFill: settings.fill && pic?.id === 'first-picture' }) : null;
   // подсказку сменила другая — прежняя прочитана (src/engine/hints.ts)
   const shownHint = useRef<HintId | null>(null);
   const updatePlayer = player.update;
@@ -236,6 +236,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
     const ok = session.stitch(t, region, Date.now(), true);
     api.current?.stitch(ok);
     if (ok.length) {
+      act('fill');
       tick();
       musicStitch();
     }
