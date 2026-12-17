@@ -16,6 +16,7 @@ import { type CanvasId, canvasLook, suitedCanvas } from '../engine/looks';
 import type { PackPicture } from '../engine/pack';
 import type { Pattern } from '../engine/pattern';
 import { fillRegion, nearestGroup, nextThread } from '../engine/regions';
+import { threadFocus } from '../engine/threadFocus';
 import { T } from '../i18n';
 import { hasMusic, musicEnabled, musicEnter, musicLeave, musicNext, musicStart, musicStitch } from '../state/music';
 import { usePlayer } from '../state/player';
@@ -70,7 +71,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   const font = useFont(DIGIT_FONT, DIGIT_FONT_SIZE);
   const [session, setSession] = useState<WorkSession | null>(null);
   const [broken, setBroken] = useState(false);
-  const [selected, setSelected] = useState(0);
+  const [choice, setChoice] = useState(0);
   const [, setVersion] = useState(0);
   const [line, setLine] = useState<{ text: string; pick?: number } | null>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -113,7 +114,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
       if (!openId) onStarted?.(s.id);
       s.onSaveError = () => setLine({ text: Platform.OS === 'web' ? T.stitch.saveFailedWeb : T.stitch.saveFailed });
       const first = s.state.left.findIndex((n) => n > 0);
-      setSelected(first < 0 ? 0 : first);
+      setChoice(first < 0 ? 0 : first);
       setSession(s);
     })();
     return () => {
@@ -155,6 +156,14 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
 
   // подсказки: одной строкой, пока их не выключили и пока на канве нет другой строки
   const percent = session ? session.state.percent : 0;
+  const { selected, target } = session
+    ? threadFocus(session.state.left, choice, settings.autoNext)
+    : { selected: choice, target: -1 };
+  const pickThread = (t: number) => {
+    // Касание галочки или пипетка на готовой клетке не сбивают автоматический выбор.
+    if (settings.autoNext && session?.state.left[t] === 0) return;
+    setChoice(t);
+  };
   const left = session ? session.state.left[selected] : 0;
   const done = player.player.hints;
   const hint: HintId | null = settings.hints && player.loaded && session && !session.state.finished
@@ -198,7 +207,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
     }
     if (s.state.left[thread] === 0 && settings.autoNext) {
       const n = nextThread(s.state.left, thread);
-      if (n >= 0) setSelected(n);
+      if (n >= 0) setChoice(n);
     }
   };
 
@@ -224,7 +233,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
 
   // пипетка — короткая вибрация, без шороха стежка: стежка нет (docs/specs/2026-09-canvas.md; Б12)
   const onPick = (cell: number) => {
-    setSelected(pattern.cells[cell]);
+    pickThread(pattern.cells[cell]);
     setLine(null);
     if (settings.haptics && Platform.OS !== 'web') void Haptics.selectionAsync();
   };
@@ -246,12 +255,9 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   const where = () => {
     if (!session || !size) return;
     act('where');
-    let t = selected;
-    if (session.state.left[t] === 0) {
-      t = nextThread(session.state.left, t);
-      if (t < 0) return;
-      setSelected(t);
-    }
+    const t = threadFocus(session.state.left, choice, settings.autoNext).target;
+    if (t < 0) return;
+    if (t !== selected) setChoice(t);
     const c: Camera = api.current?.camera() ?? { s: 1, tx: 0, ty: 0 };
     const g = nearestGroup(pattern, session.state.stitched, t, (size.w / 2 - c.tx) / c.s, (size.h / 2 - c.ty) / c.s);
     if (g) api.current?.flyTo(g);
@@ -304,7 +310,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
             <Txt style={styles.lineText}>{shown.text}</Txt>
             {shown.pick !== undefined ? (
               <Button small kind="secondary" label={T.stitch.pick} testID="pick"
-                onPress={() => { setSelected(shown.pick!); setLine(null); }} />
+                onPress={() => { pickThread(shown.pick!); setLine(null); }} />
             ) : null}
           </Animated.View>
         ) : null}
@@ -351,10 +357,12 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
       <Animated.View style={[styles.bar, hudStyle, finishing && styles.off]}>
         {/* «Где ещё?» — лупа и остаток нити в «пилюле» (разбор оформления 31.10.2026, 3.6) */}
         <View style={styles.tools}>
-          <Pressable onPress={where} accessibilityRole="button" testID="where"
+          <Pressable onPress={where} disabled={target < 0} accessibilityRole="button" testID="where"
             style={({ pressed }) => [styles.where, { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.8 : 1 }]}>
             <Icon name="search" color={theme.text} size={20} />
-            <Txt bold style={styles.whereText}>{`${T.stitch.where} ${left}`}</Txt>
+            <Txt bold style={styles.whereText}>
+              {target < 0 ? T.stitch.where : target !== selected ? T.stitch.findThread(target + 1) : `${T.stitch.where} ${left}`}
+            </Txt>
           </Pressable>
           {!mystery ? (
             <Pressable onPress={() => setShowMap(open => !open)} accessibilityRole="button"
@@ -366,7 +374,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
         </View>
         {session ? (
           <ThreadBar threads={pattern.threads} left={session.state.left} selected={selected} stay={justDone}
-            onSelect={(t) => { setSelected(t); setLine(null); }}
+            onSelect={(t) => { pickThread(t); setLine(null); }}
             onLong={(t) => setLine({ text: T.stitch.threadName(t + 1, pattern.threads[t].name) })} />
         ) : null}
       </Animated.View>

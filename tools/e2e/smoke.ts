@@ -34,6 +34,7 @@ import { buildAll } from '../content/build';
 import { type BuiltCatalog, makeCatalog, signJson } from '../content/catalog';
 import { checkThreadBar } from './thread-bar';
 import { checkZoomTap } from './zoom-tap';
+import { checkThreadSearch } from './thread-search';
 import { type MediaEvent, musicRise, riseInTime } from './music-rise';
 import { E2E_SECRET, e2ePack } from './net';
 import { allButLast, seed, seedDone, seedWork, seedWorks } from './seed';
@@ -2079,6 +2080,7 @@ try {
   await ctxOff.close();
   await checkThreadBar(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
   await checkZoomTap(browser, base, first, check);
+  await checkThreadSearch(browser, base, first, check);
 
   // пальцы (docs/specs/2026-09-canvas.md, «Жесты», критерий 2) — касания через CDP: касание клетки
   // вышивает её сразу; второй палец в первые 100 мс — это был масштаб: стежка нет, канва как была;
@@ -2488,12 +2490,28 @@ try {
     await sp.getByTestId('home-scroll-bench').click({ timeout: 60_000 });
     await sp.getByTestId('scroll-bench-run').click();
     await sp.getByTestId('scroll-bench-list').waitFor({ timeout: 10_000 });
+    // Частичная высота первых рядов ещё не означает, что мы в конце библиотеки.
+    const grid = sp.getByTestId('scroll-bench-list');
+    await grid.evaluate((el) => {
+      const inspect = () => {
+        const tile = el.querySelector('[data-testid="scroll-bench-last"]');
+        if (!tile) return;
+        const box = tile.getBoundingClientRect();
+        const viewport = el.getBoundingClientRect();
+        if (box.height > 0 && box.top >= viewport.top && box.bottom <= viewport.bottom + 1) {
+          el.setAttribute('data-last-seen', 'yes');
+          el.removeEventListener('scroll', inspect);
+        }
+      };
+      el.addEventListener('scroll', inspect);
+    });
     await sp.waitForTimeout(1500);
     const mid = await sp.getByTestId('scroll-bench-list').evaluate((el) => el.scrollTop).catch(() => 0);
     await sp.getByTestId('scroll-bench-result').waitFor({ timeout: 90_000 }).catch(() => {});
     const res = await sp.getByTestId('scroll-bench-result').innerText().catch(() => '');
     const top = await sp.getByTestId('scroll-bench-list').evaluate((el) => el.scrollTop).catch(() => -1);
     const n = Number(res.match(/(\d+) кадров/)?.[1] ?? 0);
+    check(await grid.getAttribute('data-last-seen') === 'yes', 'замер показал последнюю картинку целиком');
     check(mid > 1000 && top === 0 && n > 30 && /дольше 50 мс — \d+/.test(res),
       `замер прокрутки: на полпути ${Math.round(mid)} точек вниз, в конце — снова наверху; ${res.split('\n').slice(1).join(' · ') || 'чисел нет'}`);
     await ctx.close();

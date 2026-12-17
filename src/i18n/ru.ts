@@ -268,6 +268,7 @@ export const ru = {
   },
   stitch: {
     where: 'Где ещё?',
+    findThread: (n: number) => `Найти нить ${n}`,
     map: 'Карта',
     hideMap: 'Убрать карту',
     left: (n: number) => `${n}`,
