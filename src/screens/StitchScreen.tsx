@@ -15,7 +15,7 @@ import { mouseHints, currentHint, type HintAction, type HintId, hintsAfter, hint
 import { type CanvasId, canvasLook, suitedCanvas } from '../engine/looks';
 import type { PackPicture } from '../engine/pack';
 import type { Pattern } from '../engine/pattern';
-import { fillRegion, nearestGroup, nextThread } from '../engine/regions';
+import { fillPreview, fillRegion, nearestGroup, nextThread } from '../engine/regions';
 import { threadFocus } from '../engine/threadFocus';
 import { T } from '../i18n';
 import { hasMusic, musicEnabled, musicEnter, musicLeave, musicNext, musicStart, musicStitch } from '../state/music';
@@ -24,6 +24,7 @@ import { type StitchStyle, useLessMotion, useSettings } from '../state/settings'
 import { play, soundsReady } from '../state/sound';
 import { type Ambience, ambienceEnter, ambienceLeave, ambienceSet } from '../state/ambience';
 import { openWork, startWork, type WorkSession } from '../state/works';
+import { Dialog } from '../ui/dialog';
 import { CanvasPicker } from '../ui/CanvasPicker';
 import { Button, Screen, Segmented, ToggleRow, Txt } from '../ui/components';
 import { hasAbout, PicAbout } from '../ui/PicAbout';
@@ -71,6 +72,9 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   const font = useFont(DIGIT_FONT, DIGIT_FONT_SIZE);
   const [session, setSession] = useState<WorkSession | null>(null);
   const [broken, setBroken] = useState(false);
+  const [pendingFill, setPendingFill] = useState<{
+    thread: number; cells: number[]; done: number; percent: number;
+  } | null>(null);
   const [choice, setChoice] = useState(0);
   const [, setVersion] = useState(0);
   const [line, setLine] = useState<{ text: string; pick?: number } | null>(null);
@@ -238,10 +242,8 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
     if (settings.haptics && Platform.OS !== 'web') void Haptics.selectionAsync();
   };
 
-  const onFill = (cell: number) => {
-    if (!session) return;
-    const t = pattern.cells[cell];
-    const region = fillRegion(pattern, session.state.stitched, cell);
+  const applyFill = (t: number, region: number[]) => {
+    if (!session || !region.length) return;
     const ok = session.stitch(t, region, Date.now(), true);
     api.current?.stitch(ok);
     if (ok.length) {
@@ -250,6 +252,24 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
       musicStitch();
     }
     after(session, t);
+  };
+
+  const onFill = (cell: number) => {
+    if (!session || pendingFill || !settings.fill) return;
+    const thread = pattern.cells[cell];
+    const { stitched, total, done } = session.state;
+    const cells = fillRegion(pattern, stitched, cell);
+    const result = fillPreview(total, done, cells.length);
+    if (result === null) applyFill(thread, cells);
+    else setPendingFill({ thread, cells, done, percent: result });
+  };
+
+  const acceptFill = () => {
+    setPendingFill(null);
+    // Пока окно открывается, мог прийти ещё один штрих. Не применять устаревшее предложение дважды.
+    if (!session || !pendingFill || session.state.done !== pendingFill.done
+        || selected !== pendingFill.thread || !settings.fill) return;
+    applyFill(pendingFill.thread, pendingFill.cells);
   };
 
   const where = () => {
@@ -354,6 +374,11 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
           </Pressable>
         ) : null}
       </View>
+      <Dialog onClose={() => setPendingFill(null)} notice={pendingFill ? {
+        title: T.stitch.fillTitle,
+        text: T.stitch.fillAmount(pendingFill.cells.length, pendingFill.percent),
+        choice: { accept: T.stitch.fillAll, decline: T.stitch.fillByHand, onAccept: acceptFill },
+      } : null} />
       <Animated.View style={[styles.bar, hudStyle, finishing && styles.off]}>
         {/* «Где ещё?» — лупа и остаток нити в «пилюле» (разбор оформления 31.10.2026, 3.6) */}
         <View style={styles.tools}>

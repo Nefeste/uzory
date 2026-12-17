@@ -1,0 +1,38 @@
+import { expect, test } from 'bun:test';
+import { type Pattern } from '../../src/engine/pattern';
+import { fillPreview, fillRegion } from '../../src/engine/regions';
+import { Stitching } from '../../src/engine/work';
+import { ru } from '../../src/i18n/ru';
+
+test('выбор нужен от ста новых стежков и от трети всей работы одновременно', () => {
+  expect(fillPreview(157, 1, 67)).toBeNull();
+  expect(fillPreview(297, 1, 99)).toBeNull();
+  expect(fillPreview(301, 1, 100)).toBeNull();
+  expect(fillPreview(300, 1, 100)).toBe(33);
+  expect(fillPreview(449, 1, 294)).toBe(65);
+  expect(fillPreview(449, 2, 293)).toBe(65);
+  expect(fillPreview(449, 295, 0)).toBeNull();
+});
+
+test('выбор не пишет стежки, прежняя клетка соединяет половины, повтор не добавляет клеток', () => {
+  const p: Pattern = { key: 'row@1', w: 101, h: 1, threads: [{ name: 'лён', rgb: 0 }], cells: new Uint8Array(101) };
+  const s = new Stitching(p);
+  s.apply({ thread: 0, cells: [50] });
+  const cells = fillRegion(p, s.stitched, 50);
+  expect(cells).toHaveLength(100);
+  expect(cells).not.toContain(50);
+  const percent = fillPreview(s.total, s.done, cells.length);
+  expect(percent).toBe(100);
+  expect(s.done).toBe(1);
+  expect(s.left[0]).toBe(100);
+  expect(s.apply({ thread: 0, cells })).toHaveLength(100);
+  expect(s.apply({ thread: 0, cells })).toHaveLength(0);
+  expect(percent).toBe(s.percent);
+  expect(s.finished).toBe(true);
+});
+
+test('число добавочных клеток в вопросе и склонение', () => {
+  for (const [count, noun] of [[101, 'клетка'], [294, 'клетки'], [111, 'клеток']] as const) {
+    expect(ru.stitch.fillAmount(count, 65)).toContain(String(count) + '\u00a0' + noun);
+  }
+});
