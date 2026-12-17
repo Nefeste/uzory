@@ -36,6 +36,7 @@ import { checkThreadBar } from './thread-bar';
 import { checkZoomTap } from './zoom-tap';
 import { checkThreadSearch } from './thread-search';
 import { checkLargeFill } from './large-fill';
+import { checkFirstFill } from './first-fill';
 import { type MediaEvent, musicRise, riseInTime } from './music-rise';
 import { E2E_SECRET, e2ePack } from './net';
 import { allButLast, seed, seedDone, seedWork, seedWorks } from './seed';
@@ -590,6 +591,10 @@ try {
   const left0 = await whereLeft();
   const rp = await cellPoint(page, first, region[0]);
   await doubleTap(page, rp.x, rp.y);
+  const firstPrompt = (await page.getByTestId('dialog').innerText({ timeout: 6000 })).replace(/\s+/g, ' ');
+  check(firstPrompt.includes('67 клеток') && firstPrompt.includes('43 %') && (await whereLeft()) === left0 - 1,
+    'первый контур с нуля — до выбора один стежок, ' + firstPrompt);
+  await page.getByTestId('dialog-accept').click();
   const leftBelow = (n: number) => page.waitForFunction((k) => {
     const m = document.querySelector('[data-testid="where"]')?.textContent?.match(/(\d+)\s*$/);
     return !!m && Number(m[1]) <= k;
@@ -990,10 +995,20 @@ try {
     await page.getByTestId(`thread-${t + 1}`).click();
     for (let i = 0; i < koltsa.cells.length; i++) {
       if (koltsa.cells[i] !== t || filled[i]) continue;
-      for (const c of fillRegion(koltsa, filled, i)) filled[c] = 1;
+      const group = fillRegion(koltsa, filled, i);
+      for (const c of group) filled[c] = 1;
       const pt = await cellPoint(page, koltsa, i);
       await doubleTap(page, pt.x, pt.y);
       await page.waitForTimeout(400);
+      if (group.length === 84) {
+        const prompt = (await page.getByTestId('dialog').innerText({ timeout: 6000 })).replace(/\s+/g, ' ');
+        const percent = Math.floor(filled.reduce((n, v) => n + v, 0) * 100 / 221);
+        check(prompt.includes('83 клетки') && prompt.includes(percent + ' %'), 'большое кольцо — ' + prompt);
+        await page.getByTestId('dialog-accept').click();
+        await page.waitForTimeout(400);
+      } else {
+        check(!(await page.getByTestId('dialog').isVisible()), 'без вопроса на группе из ' + group.length + ' клеток');
+      }
     }
   }
   check(await page.getByTestId('replay').waitFor({ timeout: 15_000 }).then(() => true, () => false),
@@ -1371,6 +1386,12 @@ try {
     }
     await doubleTap(page, at.x, at.y);
     await page.waitForTimeout(400);
+    if (await page.getByTestId('dialog-accept').isVisible()) {
+      const prompt = await page.getByTestId('dialog').innerText();
+      check(/Ещё\s+\d+.*\d+\s*%/.test(prompt), 'прогноз на своём узоре — ' + prompt);
+      await page.getByTestId('dialog-accept').click();
+      await page.waitForTimeout(400);
+    }
   }
   const minePercent = await page.getByTestId('percent').innerText();
   check(/^[1-9]\d*\s%$/.test(minePercent), `свой узор открылся на канве и вышивается: ${minePercent}`);
@@ -2083,6 +2104,7 @@ try {
   await checkZoomTap(browser, base, first, check);
   await checkThreadSearch(browser, base, first, check);
   await checkLargeFill(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
+  await checkFirstFill(browser, base, check);
 
   // пальцы (docs/specs/2026-09-canvas.md, «Жесты», критерий 2) — касания через CDP: касание клетки
   // вышивает её сразу; второй палец в первые 100 мс — это был масштаб: стежка нет, канва как была;

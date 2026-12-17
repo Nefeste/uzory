@@ -4,14 +4,24 @@ import { fillPreview, fillRegion } from '../../src/engine/regions';
 import { Stitching } from '../../src/engine/work';
 import { ru } from '../../src/i18n/ru';
 
-test('выбор нужен от ста новых стежков и от трети всей работы одновременно', () => {
-  expect(fillPreview(157, 1, 67)).toBeNull();
-  expect(fillPreview(297, 1, 99)).toBeNull();
+test('выбор нужен от 32 новых стежков и от трети всей работы одновременно', () => {
+  expect(fillPreview(93, 1, 31)).toBeNull();
+  expect(fillPreview(96, 1, 32)).toBe(34);
+  expect(fillPreview(97, 1, 32)).toBeNull();
   expect(fillPreview(301, 1, 100)).toBeNull();
   expect(fillPreview(300, 1, 100)).toBe(33);
   expect(fillPreview(449, 1, 294)).toBe(65);
   expect(fillPreview(449, 2, 293)).toBe(65);
   expect(fillPreview(449, 295, 0)).toBeNull();
+});
+
+test('на короткой работе контур предлагает выбор, отдельный крест вышивается сразу', () => {
+  expect(fillPreview(157, 1, 67)).toBe(43);
+  expect(fillPreview(157, 4, 64)).toBe(43);
+  expect(fillPreview(157, 15, 53)).toBe(43);
+  expect(fillPreview(157, 16, 52)).toBeNull();
+  expect(fillPreview(157, 69, 4)).toBeNull();
+  expect(fillPreview(221, 1, 83)).toBe(38);
 });
 
 test('выбор не пишет стежки, прежняя клетка соединяет половины, повтор не добавляет клеток', () => {

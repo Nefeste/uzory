@@ -36,7 +36,7 @@ export function fillRegion(p: Pattern, stitched: Uint8Array, start: number): num
 
 /** Крупная заливка (docs/08-game-design.md, «Управление»). Первый стежок уже учтён в done. */
 export function fillPreview(total: number, done: number, extra: number): number | null {
-  if (extra < 100 || extra * 3 < total) return null;
+  if (extra < 32 || extra * 3 < total) return null;
   return Math.floor(((done + extra) * 100) / total);
 }
 
