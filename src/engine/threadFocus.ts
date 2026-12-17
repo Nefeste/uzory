@@ -6,3 +6,10 @@ export function threadFocus(left: ArrayLike<number>, choice: number, autoNext: b
   const selected = autoNext && target >= 0 ? target : choice;
   return { selected, target };
 }
+
+/** Выбор при возврате с другого экрана. Завершённую нить обрабатывает threadFocus. */
+export function openingThread(left: ArrayLike<number>, previous?: number): number {
+  if (previous !== undefined && Number.isInteger(previous) && previous >= 0 && previous < left.length) return previous;
+  for (let i = 0; i < left.length; i++) if (left[i] > 0) return i;
+  return 0;
+}

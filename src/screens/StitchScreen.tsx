@@ -16,7 +16,7 @@ import { type CanvasId, canvasLook, suitedCanvas } from '../engine/looks';
 import type { PackPicture } from '../engine/pack';
 import type { Pattern } from '../engine/pattern';
 import { fillPreview, fillRegion, nearestGroup, nextThread } from '../engine/regions';
-import { threadFocus } from '../engine/threadFocus';
+import { openingThread, threadFocus } from '../engine/threadFocus';
 import { T } from '../i18n';
 import { hasMusic, musicEnabled, musicEnter, musicLeave, musicNext, musicStart, musicStitch } from '../state/music';
 import { usePlayer } from '../state/player';
@@ -40,7 +40,7 @@ function leave(session: WorkSession, api: { current: CanvasApi | null }, size: {
   session.dispose();
 }
 
-export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery, secretTitle, canvas: newCanvas, onBack, onDone, onStarted, onSettings, onLooks }: {
+export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery, secretTitle, canvas: newCanvas, onBack, onDone, onStarted, initialThread, onSettings, onLooks }: {
   pattern: Pattern;
   title: string;
   /** нет — новая работа */
@@ -57,9 +57,10 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   onDone: (workId: string) => void;
   /** новая работа записана: вернувшись из настроек, экран откроет её, а не начнёт ещё одну */
   onStarted?: (workId: string) => void;
-  onSettings?: () => void;
+  initialThread?: number;
+  onSettings?: (thread: number) => void;
   /** «Рамка» в меню — экран рамок (владелец 01.11.2026: в настройках его ещё найти надо) */
-  onLooks?: () => void;
+  onLooks?: (thread: number) => void;
 }) {
   const { settings, update, theme } = useSettings();
   const less = useLessMotion();
@@ -117,8 +118,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
       setCanvasId(s.canvas);
       if (!openId) onStarted?.(s.id);
       s.onSaveError = () => setLine({ text: Platform.OS === 'web' ? T.stitch.saveFailedWeb : T.stitch.saveFailed });
-      const first = s.state.left.findIndex((n) => n > 0);
-      setChoice(first < 0 ? 0 : first);
+      setChoice(openingThread(s.state.left, initialThread));
       setSession(s);
     })();
     return () => {
@@ -126,7 +126,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
     };
     // работа открывается один раз на экран; onStarted — новая функция с каждым рендером корня
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pattern, openId]);
+  }, [pattern, openId, initialThread]);
 
   // уход с экрана и сворачивание — запись сразу (docs/04-data-model.md, «Файл стежков»)
   useEffect(() => {
@@ -361,8 +361,8 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
                     setCanvasId(id);
                     if (session) void session.setCanvas(id);
                   }} />
-                  {onLooks ? <Button kind="ghost" label={T.stitch.looks} onPress={() => { setPanel(null); onLooks(); }} testID="menu-looks" /> : null}
-                  {onSettings ? <Button kind="ghost" label={T.stitch.settings} onPress={() => { setPanel(null); onSettings(); }} testID="menu-settings" /> : null}
+                  {onLooks ? <Button kind="ghost" label={T.stitch.looks} onPress={() => { setPanel(null); onLooks(selected); }} testID="menu-looks" /> : null}
+                  {onSettings ? <Button kind="ghost" label={T.stitch.settings} onPress={() => { setPanel(null); onSettings(selected); }} testID="menu-settings" /> : null}
                 </>
               ) : (
                 <ScrollView contentContainerStyle={styles.aboutBody}>

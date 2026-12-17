@@ -36,6 +36,7 @@ import { checkThreadBar } from './thread-bar';
 import { checkZoomTap } from './zoom-tap';
 import { checkThreadSearch } from './thread-search';
 import { checkLargeFill } from './large-fill';
+import { checkThreadReturn } from './thread-return';
 import { checkFirstFill } from './first-fill';
 import { type MediaEvent, musicRise, riseInTime } from './music-rise';
 import { E2E_SECRET, e2ePack } from './net';
@@ -2105,6 +2106,7 @@ try {
   await checkZoomTap(browser, base, first, check);
   await checkThreadSearch(browser, base, first, check);
   await checkLargeFill(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
+  await checkThreadReturn(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
   await checkFirstFill(browser, base, check);
 
   // пальцы (docs/specs/2026-09-canvas.md, «Жесты», критерий 2) — касания через CDP: касание клетки
