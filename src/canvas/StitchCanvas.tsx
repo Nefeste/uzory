@@ -125,6 +125,7 @@ interface Brush {
   lastX: number;
   lastY: number;
   startT: number;
+  downT: number;
   sentT: number;
   moved: boolean;
   /** штрих кончился в первые 100 мс: ждёт, не окажется ли это масштабом двумя пальцами */
@@ -165,9 +166,12 @@ function nowMs(): number {
  * окне, на погружении, поэтому успевают раньше жестов. На телефоне жесты идут на UI-потоке, кадр его
  * не держит — там часы обработки.
  */
-const input = { down: -1e9, up: -1e9 };
+const input = { down: -1e9, up: -1e9, secondary: false };
 if (WEB && typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', (e) => { input.down = e.timeStamp; }, { capture: true, passive: true });
+  window.addEventListener('pointerdown', (e) => {
+    input.down = e.timeStamp;
+    input.secondary = e.pointerType === 'touch' && !e.isPrimary;
+  }, { capture: true, passive: true });
   window.addEventListener('pointerup', (e) => { input.up = e.timeStamp; }, { capture: true, passive: true });
 }
 
@@ -425,7 +429,7 @@ export function StitchCanvas(props: Props) {
   const clock = useSharedValue(0);
   const brush = useSharedValue<Brush>({
     active: false, thread: -1, cells: [], pending: [], startX: 0, startY: 0, lastX: 0, lastY: 0,
-    startT: 0, sentT: 0, moved: false, hold: false, firstCell: -1, far: false, map: false, lastTapT: -1e9, lastTapCell: -1,
+    startT: 0, downT: -1, sentT: 0, moved: false, hold: false, firstCell: -1, far: false, map: false, lastTapT: -1e9, lastTapCell: -1,
   });
   const probe = useSharedValue<BenchResult>({ pan: [], zoom: [], brush: [], handler: [], texture: [], build: [], stitches: 0 });
   const phase = useSharedValue(-1);
@@ -582,7 +586,10 @@ export function StitchCanvas(props: Props) {
     'worklet';
     const b = brush.get();
     if (!b.active && !b.hold) return;
-    const young = nowMs() - b.startT < TWO_FINGER_MS;
+    // Второй pointerdown мог ждать тяжёлого кадра. На вебе обе метки берём из событий.
+    const gap = WEB && input.secondary && b.downT >= 0 && input.down >= b.downT
+      ? input.down - b.downT : nowMs() - b.startT;
+    const young = gap < TWO_FINGER_MS;
     b.active = false;
     b.hold = false;
     if (b.far || b.map) return;
@@ -617,6 +624,7 @@ export function StitchCanvas(props: Props) {
       const t = nowMs();
       const k = s.get();
       b.active = true;
+      b.downT = WEB ? input.down : -1;
       // мини-карта: касание — туда, палец по ней ведёт камеру; у «тайны» её нет
       const map = activeMap(k);
       b.map = inMap(map, e.x, e.y);
@@ -684,6 +692,11 @@ export function StitchCanvas(props: Props) {
       'worklet';
       const b = brush.get();
       if (!b.active) return;
+      // Pan может завершиться от второго пальца раньше, чем начнётся Pinch.
+      if (WEB && input.secondary && b.downT >= 0 && input.down >= b.downT) {
+        twoFingers();
+        return;
+      }
       b.active = false;
       if (b.map) {
         if (onCamera) scheduleOnRN(onCamera, { s: s.get(), tx: tx.get(), ty: ty.get() });

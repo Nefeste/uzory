@@ -32,6 +32,7 @@ import { APP_VERSION } from '../../src/version';
 import { utf8Encode } from '../../src/engine/utf8';
 import { buildAll } from '../content/build';
 import { type BuiltCatalog, makeCatalog, signJson } from '../content/catalog';
+import { checkThreadBar } from './thread-bar';
 import { type MediaEvent, musicRise, riseInTime } from './music-rise';
 import { E2E_SECRET, e2ePack } from './net';
 import { allButLast, seed, seedDone, seedWork, seedWorks } from './seed';
@@ -1376,6 +1377,8 @@ try {
   const leaked = requests.slice(sent).filter((r) => !r.startsWith('GET /uzory/v1/'));
   check(leaked.length === 0, `снимок не ушёл в сеть${leaked.length ? `: ${leaked.join(', ')}` : ''}`);
   // после перезагрузки узор на месте: он в хранилище браузера, а снимок — нет
+  // Как в seedWorks: при перезагрузке не обрываем потоковую компиляцию CanvasKit.
+  await page.waitForLoadState('networkidle');
   await page.reload();
   await page.getByTestId('home-mine').click();
   await page.locator('[data-testid^="mine-open-"]').first().click();
@@ -1633,6 +1636,7 @@ try {
     await pb.getByTestId('looks-all').click();
     const allNote = await noteText();
     const hoopOwned = (await tileText('hoop')).includes('Есть');
+    await pb.waitForLoadState('networkidle');
     await pb.reload();
     await pb.getByTestId('home-library').waitFor({ timeout: 30_000 });
     await openLooks();
@@ -1758,6 +1762,7 @@ try {
   const logA = await na.p.evaluate(() => localStorage.getItem('uzory.crashlog.v1') ?? '');
   check(sawSig && !tilesA.includes('tile-e2e-novyy-uzor') && !netHits.some((h) => h.startsWith('packs/')) && logA.includes('catalog signature'),
     'каталог с чужой подписью не тронут: наборы не качались, в журнале сбоев — запись');
+  await na.p.waitForLoadState('networkidle');
   await na.ctx.close();
 
   // подпись своя: новый набор — в библиотеке с меткой «Новое»; набор с неверным SHA-256 — нет
@@ -1786,6 +1791,7 @@ try {
   check(asked === wantQuery && !netHits.some((h) => !h.startsWith('catalog.json') && h.includes('?')),
     `строка запроса каталога — счётчики по таблице: ${asked}`);
   // день уже спрошен: после перезагрузки каталог не просится, скачанный набор — на месте
+  await nb.p.waitForLoadState('networkidle');
   await nb.p.reload();
   await nb.p.getByTestId('home-library').waitFor({ timeout: 60_000 });
   await nb.p.waitForTimeout(800);
@@ -1796,6 +1802,7 @@ try {
   await nb.p.getByTestId('set-about').click();
   const updated = await nb.p.getByTestId('about-updated').innerText().catch(() => '');
   check(updated.startsWith('Картинки обновлены'), `«О программе»: ${updated || 'нет строки'}`);
+  await nb.p.waitForLoadState('networkidle');
   await nb.ctx.close();
 
   // minApp выше версии: строка на главной, ничего не качается
@@ -1805,6 +1812,7 @@ try {
   const lineC = await nc.p.getByTestId('home-net').innerText().catch(() => '');
   check(lineC.startsWith('Новые картинки — в новой версии игры') && !netHits.some((h) => h.startsWith('packs/')),
     `minApp выше версии — строка на главной: «${lineC}», наборы не качались`);
+  await nc.p.waitForLoadState('networkidle');
   await nc.ctx.close();
 
   // файл работы и повтор
@@ -1998,6 +2006,7 @@ try {
   const offNet = await off.getByTestId('home-net').count();
 
   // Возвращаемся со всё ещё недоступным каталогом. Проверяем и место стежка, и возможность шить дальше.
+  await off.waitForLoadState('networkidle');
   await off.reload();
   const resumeFirst = off.getByTestId('first-stitch');
   await resumeFirst.waitFor({ timeout: 30_000 });
@@ -2067,6 +2076,7 @@ try {
   check(offNet === 0 && offErrors.length === 0,
     `без сети: главная без строки о сети, в консоли — только отказы сети${offErrors.length ? `; ошибки: ${offErrors.slice(0, 3).join(' | ')}` : ''}`);
   await ctxOff.close();
+  await checkThreadBar(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
 
   // пальцы (docs/specs/2026-09-canvas.md, «Жесты», критерий 2) — касания через CDP: касание клетки
   // вышивает её сразу; второй палец в первые 100 мс — это был масштаб: стежка нет, канва как была;
@@ -2085,8 +2095,8 @@ try {
   await tp.getByTestId('thread-1').waitFor({ timeout: 30_000 });
   await tp.waitForTimeout(1500);
   const tcdp = await ctxTouch.newCDPSession(tp);
-  const fingers = (type: 'touchStart' | 'touchEnd', points: { x: number; y: number }[]) =>
-    tcdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((q, id) => ({ x: q.x, y: q.y, id })) });
+  const fingers = (type: 'touchStart' | 'touchEnd', points: { x: number; y: number }[], timestamp?: number) =>
+    tcdp.send('Input.dispatchTouchEvent', { type, timestamp, touchPoints: points.map((q, id) => ({ x: q.x, y: q.y, id })) });
   const tLeft = async () => Number((await tp.getByTestId('where').innerText()).match(/(\d+)\s*$/)?.[1]);
   const gap = async () => {
     const d = await tp.evaluate(() => (window as unknown as { downs: number[] }).downs.splice(0));
@@ -2117,6 +2127,22 @@ try {
   }
   check(early.gap < 100 && early.after === early.before && early.same,
     `второй палец через ${early.gap} мс: это был масштаб — стежка нет, канва как была (осталось ${early.before} → ${early.after})`);
+  await gap();
+  // Время события и время доставки различаются. Оба пальца уже на экране к 40 мс,
+  // но браузер получает второй pointerdown позже порога. Как и в doubleTap, задаём время CDP.
+  const delayedAt = await cellPoint(tp, first, own[5]);
+  const beforeDelay = await tLeft();
+  const stamp = Date.now() / 1000;
+  await fingers('touchStart', [delayedAt], stamp);
+  await tp.waitForTimeout(180);
+  await fingers('touchStart', [delayedAt, aside], stamp + 0.040);
+  await tp.waitForTimeout(30);
+  await fingers('touchEnd', []);
+  await tp.waitForTimeout(800);
+  const delayedGap = await gap();
+  const afterDelay = await tLeft();
+  check(Math.abs(delayedGap - 40) <= 1 && afterDelay === beforeDelay,
+    `второй палец через ${delayedGap} мс с задержкой доставки — без стежка (${beforeDelay} → ${afterDelay})`);
   await gap();
   const late0 = await tLeft();
   const lateAt = await cellPoint(tp, first, own[4]);
@@ -2433,10 +2459,12 @@ try {
       await cp.getByTestId('back').click();
       const zToday = await zLocked();
       await at(addDays(D, 1));
+      await cp.waitForLoadState('networkidle');
       await cp.reload();
       await cp.getByTestId('home-calendar').waitFor({ timeout: 60_000 });
       const zTomorrow = await zLocked();
       await at(D);
+      await cp.waitForLoadState('networkidle');
       await cp.reload();
       await cp.getByTestId('home-calendar').waitFor({ timeout: 60_000 });
       const zBack = await zLocked();
