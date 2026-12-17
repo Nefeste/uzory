@@ -32,6 +32,7 @@ import { APP_VERSION } from '../../src/version';
 import { utf8Encode } from '../../src/engine/utf8';
 import { buildAll } from '../content/build';
 import { type BuiltCatalog, makeCatalog, signJson } from '../content/catalog';
+import { type MediaEvent, musicRise, riseInTime } from './music-rise';
 import { E2E_SECRET, e2ePack } from './net';
 import { allButLast, seed, seedDone, seedWork, seedWorks } from './seed';
 import { lookAtShare } from './share';
@@ -384,7 +385,6 @@ page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 
 // музыка (src/state/music.ts): что и когда просили у проигрывателей страницы — play, pause, громкость
-type MediaEvent = { src: string; what: 'play' | 'pause' | 'volume'; v: number; t: number };
 await page.addInitScript(() => {
   const w = window as unknown as { media: MediaEvent[]; els: Set<HTMLMediaElement> };
   w.media = [];
@@ -783,12 +783,14 @@ try {
 
   // начатая картинка из листа открывается с того же места, а не заново
   const pct = await page.getByTestId('percent').innerText();
-  await page.waitForFunction(() => (window as unknown as { media: MediaEvent[] }).media.some((e) => /\.webm/.test(e.src) && e.what === 'volume' && e.v === 0.5),
-    null, { timeout: 7000 }).catch(() => {});
+  await page.waitForFunction(() => {
+    const events = (window as unknown as { media: MediaEvent[] }).media.filter((e) => /\.webm/.test(e.src));
+    const start = events.findLastIndex((e) => e.what === 'play');
+    return start >= 0 && events.slice(start + 1).some((e) => e.src === events[start].src && e.what === 'volume' && e.v === 0.5);
+  }, null, { timeout: 7000 }).catch(() => {});
   const heard = await music();
-  const rise = heard.filter((e) => e.what === 'volume' && e.t >= heard.filter((x) => x.what === 'play').pop()!.t);
-  const top = rise.find((e) => e.v === 0.5);
-  check(!!top && top.t - rise[0].t >= 4500 && top.t - rise[0].t < 7000, `музыка дошла до своей громкости — половины — за ${top ? ((top.t - rise[0].t) / 1000).toFixed(1) : '—'} с`);
+  const riseMs = musicRise(heard);
+  check(riseInTime(riseMs), `музыка после включения до половины громкости от play — ${riseMs === null ? 'нет полного перехода' : riseMs.toFixed(0) + ' мс'}`);
   await page.getByTestId('back').click();
   await page.waitForTimeout(1200);
   const gone = (await music()).slice(heard.length);
