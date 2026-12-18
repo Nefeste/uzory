@@ -8,6 +8,7 @@ import Animated, { scrollTo, useAnimatedRef, useFrameCallback, useSharedValue } 
 import { scheduleOnRN } from 'react-native-worklets';
 import { frameSummary } from '../canvas/StitchCanvas';
 import type { PackPicture } from '../engine/pack';
+import { scrollDirection } from '../engine/scrollBench';
 import { T } from '../i18n';
 import { clearPreviews } from '../render/preview';
 import { percentOf, useCatalog } from '../state/catalog';
@@ -28,9 +29,10 @@ export function ScrollBenchScreen({ onBack }: { onBack: () => void }) {
   const list = cat?.pictures ?? [];
 
   const ref = useAnimatedRef<FlatList<PackPicture>>();
-  const dir = useSharedValue(0);
+  const dir = useSharedValue<-1 | 0 | 1>(0);
   const y = useSharedValue(0);
   const end = useSharedValue(0);
+  const lastRow = useSharedValue(false);
   const frames = useSharedValue<number[]>([]);
   const view = useRef(0);
   const content = useRef(0);
@@ -58,15 +60,11 @@ export function ScrollBenchScreen({ onBack }: { onBack: () => void }) {
     if (d === 0) return;
     const dt = info.timeSincePreviousFrame ?? 16;
     frames.get().push(dt);
-    let next = y.get() + (d * SPEED * dt) / 1000;
-    if (d > 0 && next >= end.get()) {
-      next = end.get();
-      dir.set(-1);
-    } else if (d < 0 && next <= 0) {
-      next = 0;
-      dir.set(0);
-      scheduleOnRN(finish, frames.get().slice());
-    }
+    const limit = end.get();
+    const next = Math.max(0, Math.min(limit, y.get() + (d * SPEED * dt) / 1000));
+    const direction = scrollDirection(d, next, limit, lastRow.get());
+    if (direction !== d) dir.set(direction);
+    if (direction === 0) scheduleOnRN(finish, frames.get().slice());
     y.set(next);
     scrollTo(ref, 0, next, false);
   });
@@ -76,6 +74,9 @@ export function ScrollBenchScreen({ onBack }: { onBack: () => void }) {
     clearPreviews();
     setResult(null);
     setRunning(true);
+    view.current = 0;
+    content.current = 0;
+    lastRow.set(false);
     armed.current = true;
     setRound((r) => r + 1);
   };
@@ -103,6 +104,7 @@ export function ScrollBenchScreen({ onBack }: { onBack: () => void }) {
       {cat && round > 0 ? (
         <Animated.FlatList key={`${round}-${cols}`} ref={ref} numColumns={cols} data={list} keyExtractor={(p: PackPicture) => p.id}
           testID="scroll-bench-list" scrollEnabled={!running}
+          onEndReachedThreshold={0.05} onEndReached={() => lastRow.set(true)}
           columnWrapperStyle={styles.gridRow} contentContainerStyle={styles.list}
           onLayout={(e) => {
             view.current = e.nativeEvent.layout.height;
@@ -112,10 +114,10 @@ export function ScrollBenchScreen({ onBack }: { onBack: () => void }) {
             content.current = h;
             sized();
           }}
-          renderItem={({ item }: { item: PackPicture }) => {
+          renderItem={({ item, index }: { item: PackPicture; index: number }) => {
             const w = cat.workOf(item);
             return (
-              <PicTile pic={item} size={tile} done={cat.done(item)} percent={w && !w.finished ? percentOf(w) : undefined}
+              <PicTile pic={item} size={tile} testID={index === list.length - 1 ? 'scroll-bench-last' : undefined} done={cat.done(item)} percent={w && !w.finished ? percentOf(w) : undefined}
                 isNew={cat.isNew(item)} plus={cat.plusOnly(item)} onPress={() => undefined} />
             );
           }} />

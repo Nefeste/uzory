@@ -32,6 +32,14 @@ import { APP_VERSION } from '../../src/version';
 import { utf8Encode } from '../../src/engine/utf8';
 import { buildAll } from '../content/build';
 import { type BuiltCatalog, makeCatalog, signJson } from '../content/catalog';
+import { checkThreadBar } from './thread-bar';
+import { checkZoomTap } from './zoom-tap';
+import { checkThreadSearch } from './thread-search';
+import { checkLargeFill } from './large-fill';
+import { checkThreadReturn } from './thread-return';
+import { checkFirstFill } from './first-fill';
+import { checkFillHint } from './fill-hint';
+import { type MediaEvent, musicRise, riseInTime } from './music-rise';
 import { E2E_SECRET, e2ePack } from './net';
 import { allButLast, seed, seedDone, seedWork, seedWorks } from './seed';
 import { lookAtShare } from './share';
@@ -384,7 +392,6 @@ page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 
 // музыка (src/state/music.ts): что и когда просили у проигрывателей страницы — play, pause, громкость
-type MediaEvent = { src: string; what: 'play' | 'pause' | 'volume'; v: number; t: number };
 await page.addInitScript(() => {
   const w = window as unknown as { media: MediaEvent[]; els: Set<HTMLMediaElement> };
   w.media = [];
@@ -586,6 +593,10 @@ try {
   const left0 = await whereLeft();
   const rp = await cellPoint(page, first, region[0]);
   await doubleTap(page, rp.x, rp.y);
+  const firstPrompt = (await page.getByTestId('dialog').innerText({ timeout: 6000 })).replace(/\s+/g, ' ');
+  check(firstPrompt.includes('67 клеток') && firstPrompt.includes('43 %') && (await whereLeft()) === left0 - 1,
+    'первый контур с нуля — до выбора один стежок, ' + firstPrompt);
+  await page.getByTestId('dialog-accept').click();
   const leftBelow = (n: number) => page.waitForFunction((k) => {
     const m = document.querySelector('[data-testid="where"]')?.textContent?.match(/(\d+)\s*$/);
     return !!m && Number(m[1]) <= k;
@@ -783,12 +794,14 @@ try {
 
   // начатая картинка из листа открывается с того же места, а не заново
   const pct = await page.getByTestId('percent').innerText();
-  await page.waitForFunction(() => (window as unknown as { media: MediaEvent[] }).media.some((e) => /\.webm/.test(e.src) && e.what === 'volume' && e.v === 0.5),
-    null, { timeout: 7000 }).catch(() => {});
+  await page.waitForFunction(() => {
+    const events = (window as unknown as { media: MediaEvent[] }).media.filter((e) => /\.webm/.test(e.src));
+    const start = events.findLastIndex((e) => e.what === 'play');
+    return start >= 0 && events.slice(start + 1).some((e) => e.src === events[start].src && e.what === 'volume' && e.v === 0.5);
+  }, null, { timeout: 7000 }).catch(() => {});
   const heard = await music();
-  const rise = heard.filter((e) => e.what === 'volume' && e.t >= heard.filter((x) => x.what === 'play').pop()!.t);
-  const top = rise.find((e) => e.v === 0.5);
-  check(!!top && top.t - rise[0].t >= 4500 && top.t - rise[0].t < 7000, `музыка дошла до своей громкости — половины — за ${top ? ((top.t - rise[0].t) / 1000).toFixed(1) : '—'} с`);
+  const riseMs = musicRise(heard);
+  check(riseInTime(riseMs), `музыка после включения до половины громкости от play — ${riseMs === null ? 'нет полного перехода' : riseMs.toFixed(0) + ' мс'}`);
   await page.getByTestId('back').click();
   await page.waitForTimeout(1200);
   const gone = (await music()).slice(heard.length);
@@ -984,10 +997,21 @@ try {
     await page.getByTestId(`thread-${t + 1}`).click();
     for (let i = 0; i < koltsa.cells.length; i++) {
       if (koltsa.cells[i] !== t || filled[i]) continue;
-      for (const c of fillRegion(koltsa, filled, i)) filled[c] = 1;
+      const group = fillRegion(koltsa, filled, i);
+      for (const c of group) filled[c] = 1;
       const pt = await cellPoint(page, koltsa, i);
       await doubleTap(page, pt.x, pt.y);
       await page.waitForTimeout(400);
+      if (group.length === 84 || group.length === 68) {
+        const prompt = (await page.getByTestId('dialog').innerText({ timeout: 6000 })).replace(/\s+/g, ' ');
+        const percent = Math.floor(filled.reduce((n, v) => n + v, 0) * 100 / 221);
+        const expected = group.length === 84 ? '83 клетки' : '67 клеток';
+        check(prompt.includes(expected) && prompt.includes(percent + ' %'), 'большое кольцо — ' + prompt);
+        await page.getByTestId('dialog-accept').click();
+        await page.waitForTimeout(400);
+      } else {
+        check(!(await page.getByTestId('dialog').isVisible()), 'без вопроса на группе из ' + group.length + ' клеток');
+      }
     }
   }
   check(await page.getByTestId('replay').waitFor({ timeout: 15_000 }).then(() => true, () => false),
@@ -1365,6 +1389,12 @@ try {
     }
     await doubleTap(page, at.x, at.y);
     await page.waitForTimeout(400);
+    if (await page.getByTestId('dialog-accept').isVisible()) {
+      const prompt = await page.getByTestId('dialog').innerText();
+      check(/Ещё\s+\d+.*\d+\s*%/.test(prompt), 'прогноз на своём узоре — ' + prompt);
+      await page.getByTestId('dialog-accept').click();
+      await page.waitForTimeout(400);
+    }
   }
   const minePercent = await page.getByTestId('percent').innerText();
   check(/^[1-9]\d*\s%$/.test(minePercent), `свой узор открылся на канве и вышивается: ${minePercent}`);
@@ -1374,6 +1404,8 @@ try {
   const leaked = requests.slice(sent).filter((r) => !r.startsWith('GET /uzory/v1/'));
   check(leaked.length === 0, `снимок не ушёл в сеть${leaked.length ? `: ${leaked.join(', ')}` : ''}`);
   // после перезагрузки узор на месте: он в хранилище браузера, а снимок — нет
+  // Как в seedWorks: при перезагрузке не обрываем потоковую компиляцию CanvasKit.
+  await page.waitForLoadState('networkidle');
   await page.reload();
   await page.getByTestId('home-mine').click();
   await page.locator('[data-testid^="mine-open-"]').first().click();
@@ -1631,6 +1663,7 @@ try {
     await pb.getByTestId('looks-all').click();
     const allNote = await noteText();
     const hoopOwned = (await tileText('hoop')).includes('Есть');
+    await pb.waitForLoadState('networkidle');
     await pb.reload();
     await pb.getByTestId('home-library').waitFor({ timeout: 30_000 });
     await openLooks();
@@ -1756,6 +1789,7 @@ try {
   const logA = await na.p.evaluate(() => localStorage.getItem('uzory.crashlog.v1') ?? '');
   check(sawSig && !tilesA.includes('tile-e2e-novyy-uzor') && !netHits.some((h) => h.startsWith('packs/')) && logA.includes('catalog signature'),
     'каталог с чужой подписью не тронут: наборы не качались, в журнале сбоев — запись');
+  await na.p.waitForLoadState('networkidle');
   await na.ctx.close();
 
   // подпись своя: новый набор — в библиотеке с меткой «Новое»; набор с неверным SHA-256 — нет
@@ -1784,6 +1818,7 @@ try {
   check(asked === wantQuery && !netHits.some((h) => !h.startsWith('catalog.json') && h.includes('?')),
     `строка запроса каталога — счётчики по таблице: ${asked}`);
   // день уже спрошен: после перезагрузки каталог не просится, скачанный набор — на месте
+  await nb.p.waitForLoadState('networkidle');
   await nb.p.reload();
   await nb.p.getByTestId('home-library').waitFor({ timeout: 60_000 });
   await nb.p.waitForTimeout(800);
@@ -1794,6 +1829,7 @@ try {
   await nb.p.getByTestId('set-about').click();
   const updated = await nb.p.getByTestId('about-updated').innerText().catch(() => '');
   check(updated.startsWith('Картинки обновлены'), `«О программе»: ${updated || 'нет строки'}`);
+  await nb.p.waitForLoadState('networkidle');
   await nb.ctx.close();
 
   // minApp выше версии: строка на главной, ничего не качается
@@ -1803,6 +1839,7 @@ try {
   const lineC = await nc.p.getByTestId('home-net').innerText().catch(() => '');
   check(lineC.startsWith('Новые картинки — в новой версии игры') && !netHits.some((h) => h.startsWith('packs/')),
     `minApp выше версии — строка на главной: «${lineC}», наборы не качались`);
+  await nc.p.waitForLoadState('networkidle');
   await nc.ctx.close();
 
   // файл работы и повтор
@@ -1996,6 +2033,7 @@ try {
   const offNet = await off.getByTestId('home-net').count();
 
   // Возвращаемся со всё ещё недоступным каталогом. Проверяем и место стежка, и возможность шить дальше.
+  await off.waitForLoadState('networkidle');
   await off.reload();
   const resumeFirst = off.getByTestId('first-stitch');
   await resumeFirst.waitFor({ timeout: 30_000 });
@@ -2065,6 +2103,13 @@ try {
   check(offNet === 0 && offErrors.length === 0,
     `без сети: главная без строки о сети, в консоли — только отказы сети${offErrors.length ? `; ошибки: ${offErrors.slice(0, 3).join(' | ')}` : ''}`);
   await ctxOff.close();
+  await checkThreadBar(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
+  await checkZoomTap(browser, base, first, check);
+  await checkThreadSearch(browser, base, first, check);
+  await checkLargeFill(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
+  await checkThreadReturn(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
+  await checkFirstFill(browser, base, check);
+  await checkFillHint(browser, base, check);
 
   // пальцы (docs/specs/2026-09-canvas.md, «Жесты», критерий 2) — касания через CDP: касание клетки
   // вышивает её сразу; второй палец в первые 100 мс — это был масштаб: стежка нет, канва как была;
@@ -2083,8 +2128,8 @@ try {
   await tp.getByTestId('thread-1').waitFor({ timeout: 30_000 });
   await tp.waitForTimeout(1500);
   const tcdp = await ctxTouch.newCDPSession(tp);
-  const fingers = (type: 'touchStart' | 'touchEnd', points: { x: number; y: number }[]) =>
-    tcdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((q, id) => ({ x: q.x, y: q.y, id })) });
+  const fingers = (type: 'touchStart' | 'touchEnd', points: { x: number; y: number }[], timestamp?: number) =>
+    tcdp.send('Input.dispatchTouchEvent', { type, timestamp, touchPoints: points.map((q, id) => ({ x: q.x, y: q.y, id })) });
   const tLeft = async () => Number((await tp.getByTestId('where').innerText()).match(/(\d+)\s*$/)?.[1]);
   const gap = async () => {
     const d = await tp.evaluate(() => (window as unknown as { downs: number[] }).downs.splice(0));
@@ -2115,6 +2160,22 @@ try {
   }
   check(early.gap < 100 && early.after === early.before && early.same,
     `второй палец через ${early.gap} мс: это был масштаб — стежка нет, канва как была (осталось ${early.before} → ${early.after})`);
+  await gap();
+  // Время события и время доставки различаются. Оба пальца уже на экране к 40 мс,
+  // но браузер получает второй pointerdown позже порога. Как и в doubleTap, задаём время CDP.
+  const delayedAt = await cellPoint(tp, first, own[5]);
+  const beforeDelay = await tLeft();
+  const stamp = Date.now() / 1000;
+  await fingers('touchStart', [delayedAt], stamp);
+  await tp.waitForTimeout(180);
+  await fingers('touchStart', [delayedAt, aside], stamp + 0.040);
+  await tp.waitForTimeout(30);
+  await fingers('touchEnd', []);
+  await tp.waitForTimeout(800);
+  const delayedGap = await gap();
+  const afterDelay = await tLeft();
+  check(Math.abs(delayedGap - 40) <= 1 && afterDelay === beforeDelay,
+    `второй палец через ${delayedGap} мс с задержкой доставки — без стежка (${beforeDelay} → ${afterDelay})`);
   await gap();
   const late0 = await tLeft();
   const lateAt = await cellPoint(tp, first, own[4]);
@@ -2148,10 +2209,20 @@ try {
     await zp.getByTestId(`thread-${t + 1}`).click();
     for (let i = 0; i < first.cells.length; i++) {
       if (first.cells[i] !== t || zFilled[i]) continue;
-      for (const c of fillRegion(first, zFilled, i)) zFilled[c] = 1;
+      const group = fillRegion(first, zFilled, i);
+      for (const c of group) zFilled[c] = 1;
       const pt = await cellPoint(zp, first, i);
       await doubleTap(zp, pt.x, pt.y);
       await zp.waitForTimeout(400);
+      if (group.length === 44) {
+        const prompt = (await zp.getByTestId('dialog').innerText({ timeout: 6000 })).replace(/\s+/g, ' ');
+        const percent = Math.floor(zFilled.reduce((n, v) => n + v, 0) * 100 / 157);
+        check(prompt.includes('43 клетки') && prompt.includes(percent + ' %'), 'зелёный ромб без приближения — ' + prompt);
+        await zp.getByTestId('dialog-accept').click();
+        await zp.waitForTimeout(400);
+      } else {
+        check(!(await zp.getByTestId('dialog').isVisible()), 'малая деталь без вопроса, клеток ' + group.length);
+      }
     }
   }
   await zp.getByTestId(`thread-${biggest + 1}`).click();
@@ -2431,10 +2502,12 @@ try {
       await cp.getByTestId('back').click();
       const zToday = await zLocked();
       await at(addDays(D, 1));
+      await cp.waitForLoadState('networkidle');
       await cp.reload();
       await cp.getByTestId('home-calendar').waitFor({ timeout: 60_000 });
       const zTomorrow = await zLocked();
       await at(D);
+      await cp.waitForLoadState('networkidle');
       await cp.reload();
       await cp.getByTestId('home-calendar').waitFor({ timeout: 60_000 });
       const zBack = await zLocked();
@@ -2456,12 +2529,28 @@ try {
     await sp.getByTestId('home-scroll-bench').click({ timeout: 60_000 });
     await sp.getByTestId('scroll-bench-run').click();
     await sp.getByTestId('scroll-bench-list').waitFor({ timeout: 10_000 });
+    // Частичная высота первых рядов ещё не означает, что мы в конце библиотеки.
+    const grid = sp.getByTestId('scroll-bench-list');
+    await grid.evaluate((el) => {
+      const inspect = () => {
+        const tile = el.querySelector('[data-testid="scroll-bench-last"]');
+        if (!tile) return;
+        const box = tile.getBoundingClientRect();
+        const viewport = el.getBoundingClientRect();
+        if (box.height > 0 && box.top >= viewport.top && box.bottom <= viewport.bottom + 1) {
+          el.setAttribute('data-last-seen', 'yes');
+          el.removeEventListener('scroll', inspect);
+        }
+      };
+      el.addEventListener('scroll', inspect);
+    });
     await sp.waitForTimeout(1500);
     const mid = await sp.getByTestId('scroll-bench-list').evaluate((el) => el.scrollTop).catch(() => 0);
     await sp.getByTestId('scroll-bench-result').waitFor({ timeout: 90_000 }).catch(() => {});
     const res = await sp.getByTestId('scroll-bench-result').innerText().catch(() => '');
     const top = await sp.getByTestId('scroll-bench-list').evaluate((el) => el.scrollTop).catch(() => -1);
     const n = Number(res.match(/(\d+) кадров/)?.[1] ?? 0);
+    check(await grid.getAttribute('data-last-seen') === 'yes', 'замер показал последнюю картинку целиком');
     check(mid > 1000 && top === 0 && n > 30 && /дольше 50 мс — \d+/.test(res),
       `замер прокрутки: на полпути ${Math.round(mid)} точек вниз, в конце — снова наверху; ${res.split('\n').slice(1).join(' · ') || 'чисел нет'}`);
     await ctx.close();

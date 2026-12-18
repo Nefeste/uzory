@@ -2,6 +2,7 @@
 // «Данные», «Неудачные случаи»).
 import { describe, expect, test } from 'bun:test';
 import { mouseHints, currentHint, HINT_HALF, HINT_TAPS, HINT_WHERE_LEFT, type HintId, hintsAfter, hintsPassed, strokeAction } from '../../src/engine/hints';
+import { ru } from '../../src/i18n/ru';
 import { normalizePlayer } from '../../src/engine/player';
 
 describe('подсказки', () => {
@@ -109,4 +110,17 @@ test('мышь, палец и перо на одном экране', () => {
   expect(mouseHints('mouse', false)).toBe(true);
   expect(mouseHints('', false)).toBe(false);
   expect(mouseHints('', true)).toBe(true);
+});
+
+test('советы и настройки одинаково объясняют выбор перед заливкой', () => {
+  const { hints, hintsMouse } = ru.stitch;
+  expect(hints.fill).toContain('Одно касание — стежок');
+  expect(hintsMouse.fill).toContain('Один щелчок — стежок');
+  for (const advice of [hints.fill, hintsMouse.fill]) {
+    expect(advice).toContain('вся группа, даже за краем экрана');
+    const rule = advice.slice(advice.indexOf('Спросим'));
+    expect(rule).toContain('не меньше 32 клеток');
+    expect(rule).toContain('хотя бы четверть узора');
+    expect(ru.settings.fillNote).toContain(rule);
+  }
 });

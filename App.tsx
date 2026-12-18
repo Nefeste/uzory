@@ -61,9 +61,9 @@ keepSplash();
 
 type Route =
   | { name: 'home' }
-  | { name: 'stitch'; pic: PackPicture; workId?: string; mystery?: boolean; canvas?: CanvasId }
+  | { name: 'stitch'; pic: PackPicture; workId?: string; thread?: number; mystery?: boolean; canvas?: CanvasId }
   /** gift — тайна от друга (0.23.0): на «Готово» — записка; mystery — новая работа «Тайной», пока тайна не вышита */
-  | { name: 'stitchMine'; pattern: Pattern; title: string; workId?: string; gift?: GiftNote; mystery?: boolean }
+  | { name: 'stitchMine'; pattern: Pattern; title: string; workId?: string; thread?: number; gift?: GiftNote; mystery?: boolean }
   | { name: 'mine' }
   /** listed — готовая работа открыта из «Моих работ» или «Моих узоров», а не только что вышита */
   | { name: 'done'; pattern: Pattern; title: string; caption?: string; workId: string; pic?: PackPicture; listed?: boolean; gift?: GiftNote }
@@ -115,6 +115,12 @@ function Root() {
   const plus = () => go({ name: 'plus', sample: !billing.available });
   /** Поменять данные экрана на вершине, не пересоздавая его. */
   const patch = (k: number, p: Partial<Route>) => setStack((s) => s.map((e) => (e.k === k ? ({ ...e, ...p } as Entry) : e)));
+
+  // Выбор принадлежит только этой записи канвы, в файл работы его не пишем.
+  const leaveCanvas = (name: 'settings' | 'looks', thread: number) => {
+    patch(route.k, { thread });
+    go({ name });
+  };
 
   // купленные оформления — при запуске и при возвращении в игру (src/state/looks.ts)
   useLooksRefresh();
@@ -193,7 +199,8 @@ function Root() {
           pattern={route.pattern} title={route.title} workId={route.workId} onBack={back}
           mystery={route.mystery} secretTitle={route.gift ? T.gift.secretTitle(route.gift.from) : undefined}
           onStarted={(workId) => patch(route.k, { workId })}
-          onSettings={() => go({ name: 'settings' })} onLooks={() => go({ name: 'looks' })}
+          initialThread={route.thread}
+          onSettings={(thread) => leaveCanvas('settings', thread)} onLooks={(thread) => leaveCanvas('looks', thread)}
           onDone={(workId) => setStack((s) => [...s.slice(0, -1), entry({ name: 'done', pattern: route.pattern, title: route.title, workId, gift: route.gift,
             caption: route.gift?.from ? T.gift.fromLine(route.gift.from) : undefined })])}
         />
@@ -207,7 +214,8 @@ function Root() {
           pattern={pattern} title={pic.title} workId={route.workId} onBack={back}
           pic={pic} mystery={route.mystery} canvas={route.canvas}
           onStarted={(workId) => patch(route.k, { workId })}
-          onSettings={() => go({ name: 'settings' })} onLooks={() => go({ name: 'looks' })}
+          initialThread={route.thread}
+          onSettings={(thread) => leaveCanvas('settings', thread)} onLooks={(thread) => leaveCanvas('looks', thread)}
           onDone={(workId) => {
             // первая картинка вышита — на главной с этих пор картинка дня
             if (pic.id === FIRST_PICTURE) player.update({ firstDone: true });

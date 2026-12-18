@@ -22,6 +22,7 @@ import {
   OPEN_BIG_DP, OPEN_DP, viewFit, wheelFactor, zoomAround,
 } from './camera';
 import { DARK, LIGHT } from '../ui/theme';
+import { DOUBLE_TAP_MS, HOLD_DP, repeatsZoomTap } from './zoomTap';
 import { canvasEffect } from './effect';
 import { CANVASES, type CanvasLook, canvasLook, type Rgb } from '../engine/looks';
 import { type CanvasUniforms, canvasUniforms, fieldOf, uniformList } from './shader';
@@ -125,6 +126,7 @@ interface Brush {
   lastX: number;
   lastY: number;
   startT: number;
+  downT: number;
   sentT: number;
   moved: boolean;
   /** штрих кончился в первые 100 мс: ждёт, не окажется ли это масштабом двумя пальцами */
@@ -136,12 +138,13 @@ interface Brush {
   map: boolean;
   lastTapT: number;
   lastTapCell: number;
+  zoomUp: number;
+  zoomX: number;
+  zoomY: number;
 }
 
 const WEB = Platform.OS === 'web';
-const HOLD_DP = 6;
 const TWO_FINGER_MS = 100;
-const DOUBLE_TAP_MS = 250;
 const FLUSH_MS = 1000;
 /**
  * Взмах по инерции — продолжение пальца игрока, а не украшение: «Меньше движения» (src/state/motion.ts) его не
@@ -165,9 +168,12 @@ function nowMs(): number {
  * окне, на погружении, поэтому успевают раньше жестов. На телефоне жесты идут на UI-потоке, кадр его
  * не держит — там часы обработки.
  */
-const input = { down: -1e9, up: -1e9 };
+const input = { down: -1e9, up: -1e9, secondary: false };
 if (WEB && typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', (e) => { input.down = e.timeStamp; }, { capture: true, passive: true });
+  window.addEventListener('pointerdown', (e) => {
+    input.down = e.timeStamp;
+    input.secondary = e.pointerType === 'touch' && !e.isPrimary;
+  }, { capture: true, passive: true });
   window.addEventListener('pointerup', (e) => { input.up = e.timeStamp; }, { capture: true, passive: true });
 }
 
@@ -425,7 +431,8 @@ export function StitchCanvas(props: Props) {
   const clock = useSharedValue(0);
   const brush = useSharedValue<Brush>({
     active: false, thread: -1, cells: [], pending: [], startX: 0, startY: 0, lastX: 0, lastY: 0,
-    startT: 0, sentT: 0, moved: false, hold: false, firstCell: -1, far: false, map: false, lastTapT: -1e9, lastTapCell: -1,
+    startT: 0, downT: -1, sentT: 0, moved: false, hold: false, firstCell: -1, far: false, map: false, lastTapT: -1e9, lastTapCell: -1,
+    zoomUp: -1e9, zoomX: 0, zoomY: 0,
   });
   const probe = useSharedValue<BenchResult>({ pan: [], zoom: [], brush: [], handler: [], texture: [], build: [], stitches: 0 });
   const phase = useSharedValue(-1);
@@ -582,7 +589,10 @@ export function StitchCanvas(props: Props) {
     'worklet';
     const b = brush.get();
     if (!b.active && !b.hold) return;
-    const young = nowMs() - b.startT < TWO_FINGER_MS;
+    // Второй pointerdown мог ждать тяжёлого кадра. На вебе обе метки берём из событий.
+    const gap = WEB && input.secondary && b.downT >= 0 && input.down >= b.downT
+      ? input.down - b.downT : nowMs() - b.startT;
+    const young = gap < TWO_FINGER_MS;
     b.active = false;
     b.hold = false;
     if (b.far || b.map) return;
@@ -604,19 +614,29 @@ export function StitchCanvas(props: Props) {
     })
     .onBegin((e) => {
       'worklet';
+      const b = brush.get();
+      const t = nowMs();
+      const tapT = WEB ? input.down : t;
+      // У второго касания того же жеста под пальцем уже может оказаться другая клетка.
+      // Проверяем до остановки камеры. Мини-карта всегда принимает отдельное действие.
+      const repeat = repeatsZoomTap(tapT - b.zoomUp, e.x - b.zoomX, e.y - b.zoomY);
+      b.zoomUp = -1e9;
+      if (repeat && !inMap(activeMap(s.get()), e.x, e.y)) {
+        b.active = false;
+        return;
+      }
       // касание посреди полёта камеры останавливает и масштаб, а не только сдвиг: иначе масштаб
       // доезжал отдельно, и камера вставала не туда (разбор оформления 31.10.2026, Б16)
       cancelAnimation(s);
       cancelAnimation(tx);
       cancelAnimation(ty);
-      const b = brush.get();
       if (b.hold) {
         b.hold = false;
         flush(true);
       }
-      const t = nowMs();
       const k = s.get();
       b.active = true;
+      b.downT = WEB ? input.down : -1;
       // мини-карта: касание — туда, палец по ней ведёт камеру; у «тайны» её нет
       const map = activeMap(k);
       b.map = inMap(map, e.x, e.y);
@@ -645,7 +665,6 @@ export function StitchCanvas(props: Props) {
       if (b.far) return;
       const cell = b.firstCell;
       // двойное касание — по времени самих касаний (в вебе — время события, см. `input`)
-      const tapT = WEB ? input.down : t;
       if (cell >= 0 && fillOn.get() && onFill && tapT - b.lastTapT < DOUBLE_TAP_MS && cell === b.lastTapCell && bytes.get()[cell * 4] === b.thread) {
         b.lastTapT = -1e9;
         scheduleOnRN(onFill, cell);
@@ -684,6 +703,11 @@ export function StitchCanvas(props: Props) {
       'worklet';
       const b = brush.get();
       if (!b.active) return;
+      // Pan может завершиться от второго пальца раньше, чем начнётся Pinch.
+      if (WEB && input.secondary && b.downT >= 0 && input.down >= b.downT) {
+        twoFingers();
+        return;
+      }
       b.active = false;
       if (b.map) {
         if (onCamera) scheduleOnRN(onCamera, { s: s.get(), tx: tx.get(), ty: ty.get() });
@@ -693,6 +717,10 @@ export function StitchCanvas(props: Props) {
         const k = s.get();
         if (!b.moved) {
           if (viewOnly) return;
+          b.zoomUp = WEB ? input.up : nowMs();
+          b.zoomX = e.x;
+          b.zoomY = e.y;
+          b.lastTapCell = -1;
           // касание далеко — приблизить это место до масштаба открытия
           const target = OPEN_DP;
           const cx = (e.x - tx.get()) / k;
@@ -1078,4 +1106,3 @@ export function frameSummary(a: number[]): { n: number; p50: number; p95: number
     worst: s[s.length - 1],
   };
 }
-

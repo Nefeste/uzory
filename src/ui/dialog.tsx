@@ -1,8 +1,8 @@
-// из votchina: src/ui/dialog.tsx @ f35a9a5 — изменено: только сообщение с одной кнопкой «Хорошо» (больше «Узорам» пока
-// не нужно), цвета и кнопки — из своего src/ui/components.tsx.
+// из votchina: src/ui/dialog.tsx @ f35a9a5 — свои цвета, кнопки и выбор перед заливкой.
 // Окно сообщения в виде игры. Системный Alert из React Native устав запрещает: в веб-сборке он не работает
 // (docs/05-rules.md устава, «Код»).
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useLayoutEffect } from 'react';
+import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { T } from '../i18n';
 import { useSettings } from '../state/settings';
@@ -11,11 +11,31 @@ import { Button, Txt } from './components';
 export interface Notice {
   title: string;
   text?: string;
+  choice?: { accept: string; decline: string; onAccept: () => void };
 }
 
 export function Dialog({ notice, onClose }: { notice: Notice | null; onClose: () => void }) {
   const { theme } = useSettings();
   const insets = useSafeAreaInsets();
+  // В браузере окно может появиться между pointerdown на канве и click по новой кнопке.
+  // Нужен собственный жест. Клавиатурный click (detail = 0) не требует указателя.
+  const choosing = !!notice?.choice;
+  useLayoutEffect(() => {
+    if (!choosing || Platform.OS !== 'web') return;
+    const guard = (event: MouseEvent) => {
+      if (event.detail > 0) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    const enable = () => window.removeEventListener('click', guard, true);
+    window.addEventListener('click', guard, true);
+    window.addEventListener('pointerdown', enable, { once: true, capture: true });
+    return () => {
+      enable();
+      window.removeEventListener('pointerdown', enable, true);
+    };
+  }, [choosing]);
   if (!notice) return null;
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
@@ -25,7 +45,12 @@ export function Dialog({ notice, onClose }: { notice: Notice | null; onClose: ()
           <Txt title style={styles.title}>{notice.title}</Txt>
           {notice.text ? <Txt dim style={styles.text}>{notice.text}</Txt> : null}
           <View style={styles.actions}>
-            <Button label={T.common.ok} onPress={onClose} testID="dialog-ok" />
+            {notice.choice ? (
+              <>
+                <Button label={notice.choice.accept} lines={2} onPress={notice.choice.onAccept} testID="dialog-accept" />
+                <Button label={notice.choice.decline} lines={2} kind="secondary" onPress={onClose} testID="dialog-decline" />
+              </>
+            ) : <Button label={T.common.ok} onPress={onClose} testID="dialog-ok" />}
           </View>
         </View>
       </View>

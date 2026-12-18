@@ -1,7 +1,7 @@
 // Полоса нитей (docs/specs/2026-09-canvas.md, «Полоса нитей»): кружок цвета с номером,
 // под ним — сколько клеток осталось; выбранная — с кольцом цвета текста (кольцо кумачом терялось
-// на красных нитях, разбор оформления 31.10.2026, Б6); законченная — ✓ и плавно в конец (Б15).
-import { useEffect, useRef } from 'react';
+// на красных нитях, разбор оформления 31.10.2026, Б6); готовые нити смещаем только в прокручиваемой полосе.
+import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 import { digitOn } from '../engine/color';
@@ -9,27 +9,26 @@ import { hex, type Thread } from '../engine/pattern';
 import { FONT_MAX } from '../ui/components';
 import { FONTS } from '../ui/theme';
 import { useSettings } from '../state/settings';
-
-const ITEM = 58;
+import { threadOrder, THREAD_ITEM as ITEM, THREAD_PADDING } from './threadOrder';
 
 export function ThreadBar({ threads, left, selected, stay, onSelect, onLong }: {
   threads: Thread[];
   left: ArrayLike<number>;
   selected: number;
-  /** только что законченная нить: секунду стоит на месте с ✓, потом уезжает в конец */
+  /** В длинном ряду готовая нить ещё секунду видна на прежнем месте с ✓. */
   stay?: number | null;
   onSelect: (t: number) => void;
   onLong: (t: number) => void;
 }) {
   const { theme } = useSettings();
   const scroll = useRef<ScrollView>(null);
-  const gone = (t: number) => left[t] === 0 && t !== stay;
-  const order = threads.map((_, i) => i).sort((a, b) => Number(gone(a)) - Number(gone(b)) || a - b);
+  const [width, setWidth] = useState(0);
+  const order = threadOrder(left, width, stay);
   const pos = order.indexOf(selected);
 
   useEffect(() => {
     if (pos >= 0) scroll.current?.scrollTo({ x: Math.max(0, pos * ITEM - ITEM * 2), animated: true });
-  }, [pos]);
+  }, [pos, width]);
 
   // в браузере колёсико мыши листает полосу вбок; тачпад листает её сам
   useEffect(() => {
@@ -46,7 +45,8 @@ export function ThreadBar({ threads, left, selected, stay, onSelect, onLong }: {
   }, []);
 
   return (
-    <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row} testID="threads">
+    <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)} testID="threads">
       {order.map((t) => {
         const th = threads[t];
         const done = left[t] === 0;
@@ -70,7 +70,7 @@ export function ThreadBar({ threads, left, selected, stay, onSelect, onLong }: {
 }
 
 const styles = StyleSheet.create({
-  row: { paddingHorizontal: 8, gap: 0 },
+  row: { paddingHorizontal: THREAD_PADDING, gap: 0 },
   item: { width: ITEM, alignItems: 'center', paddingVertical: 4 },
   ring: { borderWidth: 3, borderRadius: 27, padding: 2 },
   dot: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
