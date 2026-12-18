@@ -69,14 +69,15 @@ itself — carry on whenever you like.
 
 ## Calm and honest
 
-No timers, no energy, no streaks. No wrong stitches, and "Where else?" finds the cells you have
-left. No ads, no sign-up, the whole library works offline. The Uzory+ subscription unlocks the full
-library and new pictures every week; there is no trial that silently turns paid, and works you
-started can be finished after it ends.
+Work at your own pace. “Where else?” finds the remaining cells of your thread. The game saves
+your stitches on your phone. You can stitch built-in and downloaded pictures offline.
+You need a connection for new packs, purchases and subscription checks.
 
 ## Where to get it
 
-The game came out on 7 November 2026 on [RuStore for Android](https://www.rustore.ru/catalog/app/games.gornitsa.uzory); it is in Russian. Free: the
-picture of the day, a new one every day, and your first own pattern made from a photo. Paid: Uzory+
-for a month or a year — the whole library and new pictures every week; frames and walls for finished
-works — forever. Questions: support@gornitsa.games.
+The game came out on 7 November 2026 on [RuStore for Android](https://www.rustore.ru/catalog/app/games.gornitsa.uzory); it is in Russian. The daily picture and past daily pictures since installation are free. So are the kids’ collection,
+the first five pictures in each collection, all tools and your first pattern from a photo.
+
+Uzory+ unlocks the whole library and more patterns from your photos. Monthly and annual plans
+renew automatically. You can cancel in RuStore and finish any work you started after access ends.
+Extra frames and walls are separate one-time purchases. Contact us at support@gornitsa.games.

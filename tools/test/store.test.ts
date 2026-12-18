@@ -51,6 +51,17 @@ describe('карточка RuStore', () => {
     });
   }
 
+  test('единственное «Что нового» до 500 знаков совпадает с разделом текущей версии', () => {
+    const listing = read('listing.ru.md');
+    expect(listing.match(/^## Что нового(?: .*)?$/gm) ?? []).toHaveLength(1);
+    const news = field(sections(listing), 'Что нового');
+    expect(news.length).toBeGreaterThan(0);
+    expect(news.length).toBeLessThanOrEqual(500);
+    const version = JSON.parse(read('../package.json')).version;
+    const entry = read('../README.md').split(/^### /m).find((s) => s.startsWith(version + ' '));
+    expect(entry?.slice(entry.indexOf('\n') + 1).trim()).toBe(news);
+  });
+
   test('частые вопросы: вопрос до 100 знаков, ответ до 500', () => {
     const s = sections(read('faq.ru.md'));
     expect(s.size).toBeGreaterThanOrEqual(6);
