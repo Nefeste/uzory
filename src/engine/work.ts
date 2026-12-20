@@ -111,7 +111,12 @@ export function addMinute(m: StitchMinutes, now: number): StitchMinutes {
   return minute === m.last ? m : { minutes: m.minutes + 1, last: minute };
 }
 
-/** Сколько клеток положить к кадру повтора. Пропущенные кадры не пропускают клетки. */
+/** Начинаем с первого крестика. Время на него входит в общую длину повтора. */
 export function replayPosition(count: number, elapsed: number): number {
-  return Math.min(count, Math.floor(count * Math.max(0, elapsed) / replayMs(count)));
+  if (elapsed < 0 || !count) return 0;
+  const duration = replayMs(count);
+  const start = 400;
+  if (elapsed >= duration) return count;
+  const time = Math.floor(Math.max(0, elapsed - start) / 100) * 100;
+  return 1 + Math.floor((count - 1) * time / (duration - start));
 }

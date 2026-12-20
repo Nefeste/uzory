@@ -192,10 +192,24 @@ describe('«Где ещё?»', () => {
 
 test('повтор идёт от первого кадра и догоняет пропущенные кадры без потери стежков', () => {
   expect(replayPosition(157, -1)).toBe(0);
-  expect(replayPosition(157, 0)).toBe(0);
-  expect(replayPosition(157, 4000)).toBe(78);
-  expect(replayPosition(157, 7999)).toBe(156);
+  expect(replayPosition(157, 0)).toBe(1);
+  expect(replayPosition(157, 4000)).toBe(74);
+  expect(replayPosition(157, 7999)).toBe(154);
   expect(replayPosition(157, 8000)).toBe(157);
-  expect(replayPosition(150000, 6000)).toBe(75000);
+  expect(replayPosition(150000, 6000)).toBe(72414);
   expect(replayPosition(150000, 13000)).toBe(150000);
+});
+
+test('первая порция повтора, пауза и скачок к концу', () => {
+  expect(replayPosition(0, 2000)).toBe(0);
+  expect(replayPosition(1, 0)).toBe(1);
+  expect(replayPosition(157, 0)).toBe(1);
+  expect(replayPosition(157, 399)).toBe(1);
+  expect(replayPosition(157, 500)).toBeGreaterThan(1);
+  for (const n of [2, 157, 8047, 150000]) {
+    const end = replayMs(n);
+    expect(replayPosition(n, end - 1)).toBeLessThan(n);
+    expect(replayPosition(n, end)).toBe(n);
+    expect(replayPosition(n, end + 10000)).toBe(n);
+  }
 });

@@ -24,7 +24,7 @@ import { CANVAS, type Pattern } from '../engine/pattern';
 import { offerOnDone } from '../engine/plus';
 import { stageLayout } from '../engine/scene';
 import { signCells, signDone, withSign } from '../engine/signature';
-import { replayPosition } from '../engine/work';
+import { replayPosition, replayMs } from '../engine/work';
 import { T } from '../i18n';
 import { sceneImage } from '../render/scene';
 import { shareImage } from '../render/share';
@@ -54,28 +54,27 @@ const ROW_MIN_DP = 390;
 // Длинная подпись в половине ряда на 412 dp обрезалась до «Повесить на ст…».
 const HANG_FULL_DP = 480;
 
-// Счётчик следует за отправленной на канву порцией. Новую начинаем только в следующем кадре.
+// Одна порция для канвы, полосы и подписи. Даже первый кадр уже содержит стежок.
 function playStitches(api: { current: CanvasApi | null }, cells: number[], onEnd: () => void, onCount: (k: number) => void) {
   api.current?.clear();
   let first: number | undefined;
   let shown = 0;
-  let counted = 0;
-  onCount(0);
-  const frame = (now: number) => {
-    first ??= now;
-    if (shown === cells.length) {
-      onEnd();
-      return;
-    }
-    if (now - counted >= 100) {
-      counted = now;
-      onCount(shown);
-    }
-    const next = replayPosition(cells.length, now - first);
+  const draw = (elapsed: number) => {
+    const next = replayPosition(cells.length, elapsed);
     if (next > shown && api.current) {
       api.current.stitch(cells.slice(shown, next));
       shown = next;
+      onCount(next);
     }
+  };
+  draw(0);
+  const frame = (now: number) => {
+    first ??= now;
+    if (shown === cells.length && now - first >= replayMs(cells.length)) {
+      onEnd();
+      return;
+    }
+    draw(now - first);
     request = requestAnimationFrame(frame);
   };
   let request = requestAnimationFrame(frame);
