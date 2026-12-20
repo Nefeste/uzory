@@ -117,3 +117,15 @@ export function firstThreadPosition(p: Pattern, thread: number): { x: number; y:
   }
   return nearest < 0 ? undefined : { x: nearest % p.w + 0.5, y: Math.floor(nearest / p.w) + 0.5 };
 }
+
+/** Для маленькой учебной схемы. Нить ещё не начата, вся она — одна область. */
+export function lastFill(p: Pattern, stitched: Uint8Array, thread: number, remaining: number): boolean {
+  if (thread < 0 || remaining < 2 || fillPreview(remaining, 1, remaining - 1) !== null) return false;
+  let start = -1;
+  for (let i = 0; i < p.cells.length; i++) {
+    if (p.cells[i] !== thread) continue;
+    if (stitched[i]) return false;
+    start = i;
+  }
+  return fillRegion(p, stitched, start).length === remaining;
+}

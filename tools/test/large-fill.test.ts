@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { type Pattern } from '../../src/engine/pattern';
-import { fillPreview, fillRegion } from '../../src/engine/regions';
+import { fillPreview, fillRegion, lastFill } from '../../src/engine/regions';
 import { Stitching } from '../../src/engine/work';
 import { ru } from '../../src/i18n/ru';
 
@@ -73,4 +73,18 @@ test('первый стежок виден даже до полного проц
   expect(ru.common.percent(1)).toBe('1 %');
   expect(ru.common.percent(99.999)).toBe('99 %');
   expect(ru.common.percent(100)).toBe('100 %');
+});
+
+test('предупреждаем о финале только перед целой последней группой без диалога', () => {
+  const row = (w: number): Pattern => ({ key: 'row@1', w, h: 1, threads: [{ name: 'лён', rgb: 0 }], cells: new Uint8Array(w) });
+  const s = new Uint8Array(33);
+  expect(lastFill(row(20), s, 0, 20)).toBe(true);
+  expect(lastFill(row(32), s, 0, 32)).toBe(true);
+  expect(lastFill(row(33), s, 0, 33)).toBe(false);
+  expect(lastFill(row(1), s, 0, 1)).toBe(false);
+  const split = row(3);
+  split.cells[1] = 255;
+  expect(lastFill(split, s, 0, 2)).toBe(false);
+  s[1] = 1;
+  expect(lastFill(row(20), s, 0, 19)).toBe(false);
 });

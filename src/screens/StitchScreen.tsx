@@ -15,7 +15,7 @@ import { mouseHints, currentHint, type HintAction, type HintId, hintsAfter, hint
 import { type CanvasId, canvasLook, suitedCanvas } from '../engine/looks';
 import type { PackPicture } from '../engine/pack';
 import type { Pattern } from '../engine/pattern';
-import { fillPreview, fillRegion, firstThreadPosition, nearestGroup, nextThread } from '../engine/regions';
+import { fillPreview, fillRegion, firstThreadPosition, lastFill, nearestGroup, nextThread } from '../engine/regions';
 import { openingThread, threadFocus } from '../engine/threadFocus';
 import { T } from '../i18n';
 import { hasMusic, musicEnabled, musicEnter, musicLeave, musicNext, musicStart, musicStitch } from '../state/music';
@@ -196,7 +196,9 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   const done = player.player.hints;
   const canTeach = settings.hints && player.loaded && !!session && !session.state.finished && !broken && !!size && !!font;
   const overview = canTeach && numbers === false;
-  const hint: HintId | null = canTeach && numbers
+  const finishTip = canTeach && numbers && settings.fill && pic?.id === 'first-picture' && session
+    && left === session.state.total - session.state.done && lastFill(pattern, session.state.stitched, selected, left);
+  const hint: HintId | null = canTeach && numbers && !finishTip
     ? currentHint({ done, taps, percent, left, teachFill: settings.fill && pic?.id === 'first-picture' }) : null;
   // подсказку сменила другая — прежняя прочитана (src/engine/hints.ts)
   const shownHint = useRef<HintId | null>(null);
@@ -319,7 +321,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   };
 
   const tips = mouse ? T.stitch.hintsMouse : T.stitch.hints;
-  const hintText = overview ? tips.overview : hint ? tips[hint] : null;
+  const hintText = overview ? tips.overview : finishTip ? tips.finish : hint ? tips[hint] : null;
   const shown = line ?? (hintText ? { text: hintText } : null);
   // «Тайна»: до последнего стежка ни названия, ни «О картине», ни мини-карты, ни силуэта издалека
   const mystery = !!newMystery || !!session?.mystery;
@@ -363,7 +365,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
           <Animated.View entering={Platform.OS === 'web' ? undefined : FadeInDown.duration(180)}
             exiting={Platform.OS === 'web' ? undefined : FadeOutDown.duration(180)}
             style={[styles.line, { backgroundColor: theme.surface, borderColor: theme.border }, shown.pick === undefined && styles.through]}
-            testID={line ? 'hint' : overview ? 'hint-overview' : `hint-${hint}`}>
+            testID={line ? 'hint' : overview ? 'hint-overview' : finishTip ? 'hint-finish' : `hint-${hint}`}>
             <Txt style={styles.lineText}>{shown.text}</Txt>
             {shown.pick !== undefined ? (
               <Button small kind="secondary" label={T.stitch.pick} testID="pick"
