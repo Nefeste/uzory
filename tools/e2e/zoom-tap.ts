@@ -27,6 +27,9 @@ export async function checkZoomTap(browser: Browser, base: string, first: Patter
     await page.waitForTimeout(650);
     const left = async () => Number((await page.getByTestId('where').innerText()).match(/(\d+)\s*$/)?.[1]);
     const start = await left();
+    const overview = page.getByTestId('hint-overview');
+    check(await overview.isVisible() && (await overview.innerText()).includes('номера'),
+      'общий план подсказывает, как вернуть номера');
     const t = Date.now() / 1000;
     for (const delay of [0, 0.095]) {
       if (delay) await page.waitForTimeout(400);
@@ -35,6 +38,7 @@ export async function checkZoomTap(browser: Browser, base: string, first: Patter
     }
     await page.waitForTimeout(600);
     const zoomed = await left();
+    check(!await overview.isVisible(), 'после приближения подсказка общего плана уходит');
     await page.touchscreen.tap(x, y);
     await page.waitForTimeout(600);
     const stitched = await left();

@@ -131,6 +131,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pattern, openId, initialThread]);
 
+  const [numbers, setNumbers] = useState<boolean | null>(null);
   const [move, setMove] = useState(0);
   // уход с экрана и сворачивание — запись сразу (docs/04-data-model.md, «Файл стежков»)
   useEffect(() => {
@@ -192,7 +193,9 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   };
   const left = session ? session.state.left[selected] : 0;
   const done = player.player.hints;
-  const hint: HintId | null = settings.hints && player.loaded && session && !session.state.finished
+  const canTeach = settings.hints && player.loaded && !!session && !session.state.finished && !broken && !!size && !!font;
+  const overview = canTeach && numbers === false;
+  const hint: HintId | null = canTeach && numbers
     ? currentHint({ done, taps, percent, left, teachFill: settings.fill && pic?.id === 'first-picture' }) : null;
   // подсказку сменила другая — прежняя прочитана (src/engine/hints.ts)
   const shownHint = useRef<HintId | null>(null);
@@ -308,7 +311,8 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
     }
   };
 
-  const hintText = hint ? (mouse ? T.stitch.hintsMouse : T.stitch.hints)[hint] : null;
+  const tips = mouse ? T.stitch.hintsMouse : T.stitch.hints;
+  const hintText = overview ? tips.overview : hint ? tips[hint] : null;
   const shown = line ?? (hintText ? { text: hintText } : null);
   // «Тайна»: до последнего стежка ни названия, ни «О картине», ни мини-карты, ни силуэта издалека
   const mystery = !!newMystery || !!session?.mystery;
@@ -340,6 +344,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
               width={size.w} height={size.h} apiRef={api} dark={theme.dark} mystery={mystery} showMap={showMap}
               initial={openCamera(pattern.w, pattern.h, size.w, size.h, settings.bigNumbers, session.at)}
               onStroke={onStroke} onForeign={onForeign} onPick={onPick} onFill={onFill} onTick={tick}
+              onNumbers={setNumbers}
               onCamera={() => { act('camera'); setMove((n) => n + 1); }}
             />
           ) : <ActivityIndicator style={styles.msg} color={theme.accent} />}
@@ -351,7 +356,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
           <Animated.View entering={Platform.OS === 'web' ? undefined : FadeInDown.duration(180)}
             exiting={Platform.OS === 'web' ? undefined : FadeOutDown.duration(180)}
             style={[styles.line, { backgroundColor: theme.surface, borderColor: theme.border }, shown.pick === undefined && styles.through]}
-            testID={line ? 'hint' : `hint-${hint}`}>
+            testID={line ? 'hint' : overview ? 'hint-overview' : `hint-${hint}`}>
             <Txt style={styles.lineText}>{shown.text}</Txt>
             {shown.pick !== undefined ? (
               <Button small kind="secondary" label={T.stitch.pick} testID="pick"

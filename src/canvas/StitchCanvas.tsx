@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { PixelRatio, Platform, View } from 'react-native';
 import { Gesture, GestureDetector, MouseButton } from 'react-native-gesture-handler';
 import {
-  cancelAnimation, ReduceMotion, useDerivedValue, useFrameCallback, useSharedValue, withDecay, withTiming,
+  cancelAnimation, ReduceMotion, useAnimatedReaction, useDerivedValue, useFrameCallback, useSharedValue, withDecay, withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import type { Pattern } from '../engine/pattern';
@@ -107,6 +107,7 @@ interface Props {
   onPick?: (cell: number) => void;
   onFill?: (cell: number) => void;
   onCamera?: (c: Camera) => void;
+  onNumbers?: (visible: boolean) => void;
   /** стежок лёг — для звука и вибрации; не чаще 20 раз в секунду */
   onTick?: () => void;
   onLive?: (s: LiveStats) => void;
@@ -418,6 +419,14 @@ export function StitchCanvas(props: Props) {
   const colorBytes = useSharedValue(new Uint8Array(w * h * 4));
   const colors = useSharedValue<SkImage | null>(null);
   const s = useSharedValue(start.cam.s);
+  const onNumbers = props.onNumbers;
+  // Вызываем JS только при переходе между общим и рабочим планом.
+  useAnimatedReaction(
+    () => s.get() >= NUMBERS_DP,
+    (visible, previous) => {
+      if (onNumbers && visible !== previous) scheduleOnRN(onNumbers, visible);
+    },
+  );
   const tx = useSharedValue(start.cam.tx);
   const ty = useSharedValue(start.cam.ty);
   const sel = useSharedValue(props.selected);
