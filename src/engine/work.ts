@@ -110,3 +110,8 @@ export function addMinute(m: StitchMinutes, now: number): StitchMinutes {
   const minute = Math.floor(now / 60000);
   return minute === m.last ? m : { minutes: m.minutes + 1, last: minute };
 }
+
+/** Сколько клеток положить к кадру повтора. Пропущенные кадры не пропускают клетки. */
+export function replayPosition(count: number, elapsed: number): number {
+  return Math.min(count, Math.floor(count * Math.max(0, elapsed) / replayMs(count)));
+}

@@ -2,6 +2,7 @@
 // «Сохранение»): штрихи копятся в памяти, файл пишется целиком не чаще раза в секунду
 // и сразу при уходе с экрана; собирается он по мере вышивания (`WorkLog`). Испорченный файл —
 // откат к `.bak`.
+import type { CanvasPosition } from '../canvas/camera';
 import { type CanvasId, isCanvasId } from '../engine/looks';
 import type { Pattern } from '../engine/pattern';
 import { type Sign, signOf } from '../engine/signature';
@@ -24,7 +25,7 @@ export interface WorkEntry {
   /** минут со стежками (src/engine/work.ts, `addMinute`); у работ, начатых до того, как их стали считать, — нет */
   minutes?: number;
   /** где вышивали в прошлый раз, в клетках */
-  at?: { x: number; y: number };
+  at?: CanvasPosition;
   /** «Тайна» (issue 117, А): до последнего стежка без названия, превью и силуэта (src/engine/mystery.ts) */
   mystery?: true;
   /**
@@ -75,7 +76,7 @@ export class WorkSession {
   /** штрихи и файл стежков, который собирается по мере вышивания */
   private readonly log: WorkLog;
   finished: number | undefined;
-  at: { x: number; y: number } | undefined;
+  at: CanvasPosition | undefined;
   /** «Тайна»: картинку не видно, пока она не вышита */
   mystery = false;
   /** канва работы; нет — подходящая узору (src/engine/looks.ts, `workCanvas`) */
@@ -131,6 +132,19 @@ export class WorkSession {
       this.timer = null;
       void this.flush();
     }, wait);
+  }
+
+  /** Камера меняет только указатель. Стежки по-прежнему записывает flush. */
+  remember(at: CanvasPosition) {
+    this.at = at;
+    if (this.dirty || this.state.finished) return;
+    const save = this.writing.then(() => updateIndex((list) =>
+      list.map((entry) => entry.id === this.id ? { ...entry, at } : entry)));
+    this.writing = save;
+    saving.set(this.id, save);
+    void save.then(() => {
+      if (saving.get(this.id) === save) saving.delete(this.id);
+    });
   }
 
   /** Записать сейчас: уход с экрана, сворачивание, конец картинки. */

@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { CANVAS, estimateMinutes, type Pattern, patternError, sizeClass, stitchable, threadCounts } from '../../src/engine/pattern';
 import { fillRegion, nearestGroup, nextThread } from '../../src/engine/regions';
-import { addMinute, replay, replayMs, Stitching, stitchOrder } from '../../src/engine/work';
+import { addMinute, replay, replayMs, replayPosition, Stitching, stitchOrder } from '../../src/engine/work';
 import { randomPattern, randomStrokes } from './helpers';
 
 const grid = (rows: string[], key = 'grid@1'): Pattern => {
@@ -159,6 +159,20 @@ describe('«Где ещё?»', () => {
     expect(s.finished).toBe(true);
   });
 
+  test('поиск в кольце ставит в центр доступную клетку, даже после первого стежка', () => {
+    const p = grid(['000', '010', '000']);
+    const st = new Uint8Array(9);
+    for (let left = 8; left > 0; left--) {
+      const g = nearestGroup(p, st, 0, 1.5, 1.5)!;
+      const i = Math.floor(g.cy) * p.w + Math.floor(g.cx);
+      expect(g.cells).toContain(i);
+      expect(st[i]).toBe(0);
+      expect(p.cells[i]).toBe(0);
+      st[i] = 1;
+    }
+    expect(nearestGroup(p, st, 0, 1, 1)).toBeNull();
+  });
+
   test('ближайшая группа — по расстоянию до её центра', () => {
     const p = grid([
       '0111111110',
@@ -174,4 +188,14 @@ describe('«Где ещё?»', () => {
     expect(nextThread([0, 3, 0, 1], 3)).toBe(1);
     expect(nextThread([0, 0, 0, 0], 1)).toBe(-1);
   });
+});
+
+test('повтор идёт от первого кадра и догоняет пропущенные кадры без потери стежков', () => {
+  expect(replayPosition(157, -1)).toBe(0);
+  expect(replayPosition(157, 0)).toBe(0);
+  expect(replayPosition(157, 4000)).toBe(78);
+  expect(replayPosition(157, 7999)).toBe(156);
+  expect(replayPosition(157, 8000)).toBe(157);
+  expect(replayPosition(150000, 6000)).toBe(75000);
+  expect(replayPosition(150000, 13000)).toBe(150000);
 });

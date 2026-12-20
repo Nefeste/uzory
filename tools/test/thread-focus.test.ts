@@ -1,3 +1,5 @@
+import { firstThreadPosition } from '../../src/engine/regions';
+import type { Pattern } from '../../src/engine/pattern';
 import { expect, test } from 'bun:test';
 import { openingThread, threadFocus } from '../../src/engine/threadFocus';
 
@@ -30,4 +32,14 @@ test('после настроек галочка остаётся вручную
   expect(threadFocus(left, choice, false)).toEqual({ selected: 2, target: 3 });
   expect(threadFocus(left, choice, true)).toEqual({ selected: 3, target: 3 });
   expect(openingThread(left, 0)).toBe(0);
+});
+
+test('начало большой работы при пустом центре — на ближайшей клетке выбранной нити', () => {
+  const cells = new Uint8Array(21 * 17).fill(1);
+  const p: Pattern = { key: 'flower@1', w: 21, h: 17, threads: [{ name: 'лён', rgb: 1 }, { name: 'мак', rgb: 2 }], cells };
+  expect(firstThreadPosition(p, 0)).toBeUndefined();
+  cells[0] = cells[8 * p.w + 19] = 0;
+  expect(firstThreadPosition(p, 0)).toEqual({ x: 19.5, y: 8.5 });
+  cells[8 * p.w + 11] = 0;
+  expect(firstThreadPosition(p, 0)).toBeUndefined();
 });

@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { type Camera, openCamera } from '../canvas/camera';
+import { type Camera, canvasPosition, isWholeView, openCamera } from '../canvas/camera';
 import { fieldOf } from '../canvas/shader';
 import { type CanvasApi, StitchCanvas } from '../canvas/StitchCanvas';
 import { DIGIT_FONT_SIZE } from '../canvas/textures';
@@ -15,7 +15,7 @@ import { mouseHints, currentHint, type HintAction, type HintId, hintsAfter, hint
 import { type CanvasId, canvasLook, suitedCanvas } from '../engine/looks';
 import type { PackPicture } from '../engine/pack';
 import type { Pattern } from '../engine/pattern';
-import { fillPreview, fillRegion, nearestGroup, nextThread } from '../engine/regions';
+import { fillPreview, fillRegion, firstThreadPosition, nearestGroup, nextThread } from '../engine/regions';
 import { openingThread, threadFocus } from '../engine/threadFocus';
 import { T } from '../i18n';
 import { hasMusic, musicEnabled, musicEnter, musicLeave, musicNext, musicStart, musicStitch } from '../state/music';
@@ -35,7 +35,8 @@ import { Icon } from '../ui/Icon';
 function leave(session: WorkSession, api: { current: CanvasApi | null }, size: { current: { w: number; h: number } | null }) {
   const c = api.current?.camera();
   const sz = size.current;
-  if (c && sz) session.at = { x: (sz.w / 2 - c.tx) / c.s, y: (sz.h / 2 - c.ty) / c.s };
+  if (c && sz) session.at = { ...session.at, x: (sz.w / 2 - c.tx) / c.s, y: (sz.h / 2 - c.ty) / c.s, scale: c.s,
+    fit: isWholeView(c, session.pattern.w, session.pattern.h, sz.w, sz.h) };
   void session.flush(true);
   session.dispose();
 }
@@ -118,7 +119,10 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
       setCanvasId(s.canvas);
       if (!openId) onStarted?.(s.id);
       s.onSaveError = () => setLine({ text: Platform.OS === 'web' ? T.stitch.saveFailedWeb : T.stitch.saveFailed });
-      setChoice(openingThread(s.state.left, initialThread));
+      const first = openingThread(s.state.left, initialThread ?? s.at?.thread);
+      if (!openId && !s.at && !s.mystery) s.at = firstThreadPosition(pattern, first);
+      setChoice(first);
+      setShowMap(!s.mystery && s.at?.map === true);
       setSession(s);
     })();
     return () => {
@@ -128,6 +132,8 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pattern, openId, initialThread]);
 
+  const [numbers, setNumbers] = useState<boolean | null>(null);
+  const [move, setMove] = useState(0);
   // уход с экрана и сворачивание — запись сразу (docs/04-data-model.md, «Файл стежков»)
   useEffect(() => {
     if (!session) return;
@@ -160,9 +166,27 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
 
   // подсказки: одной строкой, пока их не выключили и пока на канве нет другой строки
   const percent = session ? session.state.percent : 0;
+  const progress = session?.state.total ? session.state.done * 100 / session.state.total : percent;
   const { selected, target } = session
     ? threadFocus(session.state.left, choice, settings.autoNext)
     : { selected: choice, target: -1 };
+  // Читаем камеру один раз после жеста или полёта, не на каждом кадре.
+  useEffect(() => {
+    if (!session || !size || session.state.finished) return;
+    const remember = () => {
+      const c = api.current?.camera();
+      if (c) session.remember(canvasPosition(c, size.w, size.h, settings.bigNumbers, showMap, selected, pattern));
+    };
+    const timer = setTimeout(remember, 480);
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st !== 'active') remember();
+    });
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
+  }, [session, size, settings.bigNumbers, showMap, selected, move, pattern]);
+
   const pickThread = (t: number) => {
     // Касание галочки или пипетка на готовой клетке не сбивают автоматический выбор.
     if (settings.autoNext && session?.state.left[t] === 0) return;
@@ -170,7 +194,9 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   };
   const left = session ? session.state.left[selected] : 0;
   const done = player.player.hints;
-  const hint: HintId | null = settings.hints && player.loaded && session && !session.state.finished
+  const canTeach = settings.hints && player.loaded && !!session && !session.state.finished && !broken && !!size && !!font;
+  const overview = canTeach && numbers === false;
+  const hint: HintId | null = canTeach && numbers
     ? currentHint({ done, taps, percent, left, teachFill: settings.fill && pic?.id === 'first-picture' }) : null;
   // подсказку сменила другая — прежняя прочитана (src/engine/hints.ts)
   const shownHint = useRef<HintId | null>(null);
@@ -193,6 +219,12 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   };
 
   const after = (s: WorkSession, thread: number) => {
+    // После быстрого приближения отложенная запись могла застать переход.
+    // Запоминаем положение вместе со штрихом, не добавляя отдельную запись на диск.
+    const camera = api.current?.camera();
+    if (camera && size && !s.state.finished) {
+      s.at = canvasPosition(camera, size.w, size.h, settings.bigNumbers, showMap, selected, pattern);
+    }
     setVersion((v) => v + 1);
     if (s.state.left[thread] === 0 && justDone !== thread) {
       setJustDone(thread);
@@ -280,10 +312,14 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
     if (t !== selected) setChoice(t);
     const c: Camera = api.current?.camera() ?? { s: 1, tx: 0, ty: 0 };
     const g = nearestGroup(pattern, session.state.stitched, t, (size.w / 2 - c.tx) / c.s, (size.h / 2 - c.ty) / c.s);
-    if (g) api.current?.flyTo(g);
+    if (g) {
+      api.current?.flyTo(g);
+      setMove((n) => n + 1);
+    }
   };
 
-  const hintText = hint ? (mouse ? T.stitch.hintsMouse : T.stitch.hints)[hint] : null;
+  const tips = mouse ? T.stitch.hintsMouse : T.stitch.hints;
+  const hintText = overview ? tips.overview : hint ? tips[hint] : null;
   const shown = line ?? (hintText ? { text: hintText } : null);
   // «Тайна»: до последнего стежка ни названия, ни «О картине», ни мини-карты, ни силуэта издалека
   const mystery = !!newMystery || !!session?.mystery;
@@ -291,7 +327,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
 
   const right = (
     <View style={styles.right}>
-      <Txt dim testID="percent">{T.common.percent(percent)}</Txt>
+      <Txt dim testID="percent">{T.common.percent(progress)}</Txt>
       <Pressable onPress={() => setPanel(panel ? null : 'menu')} hitSlop={10} accessibilityRole="button"
         accessibilityLabel={T.stitch.menu} style={styles.menuBtn} testID="menu">
         <Icon name="more" color={theme.text} />
@@ -315,18 +351,19 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
               width={size.w} height={size.h} apiRef={api} dark={theme.dark} mystery={mystery} showMap={showMap}
               initial={openCamera(pattern.w, pattern.h, size.w, size.h, settings.bigNumbers, session.at)}
               onStroke={onStroke} onForeign={onForeign} onPick={onPick} onFill={onFill} onTick={tick}
-              onCamera={() => act('camera')}
+              onNumbers={setNumbers}
+              onCamera={() => { act('camera'); setMove((n) => n + 1); }}
             />
           ) : <ActivityIndicator style={styles.msg} color={theme.accent} />}
         {/* доля вышитого — тонкой линией кумачом по верху канвы: прогресс виден краем глаза (3.5) */}
-        <View style={[styles.progress, { width: `${percent}%`, backgroundColor: theme.accent }]} testID="progress-line" />
+        <View style={[styles.progress, { width: `${progress}%`, backgroundColor: theme.accent }]} testID="progress-line" />
         {shown && !finishing ? (
           // строка поверх канвы приходит снизу и уходит вниз, а не появляется рывком (3.7); новый текст —
           // в той же строке: две строки разом, уходящая и новая, путали бы и глаз, и сценарий
           <Animated.View entering={Platform.OS === 'web' ? undefined : FadeInDown.duration(180)}
             exiting={Platform.OS === 'web' ? undefined : FadeOutDown.duration(180)}
             style={[styles.line, { backgroundColor: theme.surface, borderColor: theme.border }, shown.pick === undefined && styles.through]}
-            testID={line ? 'hint' : `hint-${hint}`}>
+            testID={line ? 'hint' : overview ? 'hint-overview' : `hint-${hint}`}>
             <Txt style={styles.lineText}>{shown.text}</Txt>
             {shown.pick !== undefined ? (
               <Button small kind="secondary" label={T.stitch.pick} testID="pick"

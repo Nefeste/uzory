@@ -36,7 +36,7 @@ export function fillRegion(p: Pattern, stitched: Uint8Array, start: number): num
 
 /** Крупная заливка (docs/08-game-design.md, «Управление»). Первый стежок уже учтён в done. */
 export function fillPreview(total: number, done: number, extra: number): number | null {
-  if (extra < 32 || extra * 4 < total) return null;
+  if (extra < 32) return null;
   return Math.floor(((done + extra) * 100) / total);
 }
 
@@ -72,7 +72,21 @@ export function nearestGroup(p: Pattern, stitched: Uint8Array, thread: number, x
     const d = (g.cx - x) ** 2 + (g.cy - y) ** 2;
     if (d < bestD) { bestD = d; best = g; }
   }
-  return best;
+  if (!best) return null;
+  // В кольце или дуге среднее может попасть на фон либо на чужую нить.
+  // Выбираем по центру, но останавливаемся над реальной клеткой победившей группы.
+  let distance = Infinity;
+  let target = best.cells[0];
+  for (const cell of best.cells) {
+    const dx = cell % p.w + 0.5 - best.cx;
+    const dy = Math.floor(cell / p.w) + 0.5 - best.cy;
+    const d = dx * dx + dy * dy;
+    if (d < distance) {
+      distance = d;
+      target = cell;
+    }
+  }
+  return { ...best, cx: target % p.w + 0.5, cy: Math.floor(target / p.w) + 0.5 };
 }
 
 /** Следующая нить с оставшимися клетками после `thread` по кругу; все закончены — -1. */
@@ -83,4 +97,23 @@ export function nextThread(left: ArrayLike<number>, thread: number): number {
     if (left[t] > 0) return t;
   }
   return -1;
+}
+
+/** Опора для новой работы. Не смещаем привычный центр, если нить уже рядом. */
+export function firstThreadPosition(p: Pattern, thread: number): { x: number; y: number } | undefined {
+  let best = Infinity;
+  let nearest = -1;
+  for (let i = 0; i < p.cells.length; i++) {
+    if (p.cells[i] !== thread) continue;
+    const x = i % p.w;
+    const dx = x + 0.5 - p.w / 2;
+    const dy = (i - x) / p.w + 0.5 - p.h / 2;
+    if (Math.abs(dx) <= 3 && Math.abs(dy) <= 3) return undefined;
+    const d = dx * dx + dy * dy;
+    if (d < best) {
+      nearest = i;
+      best = d;
+    }
+  }
+  return nearest < 0 ? undefined : { x: nearest % p.w + 0.5, y: Math.floor(nearest / p.w) + 0.5 };
 }

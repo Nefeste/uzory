@@ -39,9 +39,9 @@ EASY ON THE EYES
 • Two styles: Cross and Mosaic.
 
 HONEST
-• No ads at all. No sign-up. The whole library works offline.
+• No ads at all. No sign-up. Stitch built-in and downloaded pictures offline. New packs, purchases and subscription checks need a connection.
 • Free: every tool, today's picture and every past daily picture since you installed, the kids' collection, the first five pictures of every collection and your first own pattern.
-• The Uzory+ subscription, monthly or yearly, unlocks the full library, new pictures every week and new patterns from your photos. No trial that silently turns paid; works you started can be finished after it ends.
+• Uzory+ unlocks the full library and more patterns from your photos. Monthly and annual plans renew automatically. Cancel in RuStore. You can finish works you started even after your subscription ends.
 • Frames and walls for finished works are a one-time purchase, yours forever. A dark wooden frame, a plain background, a mat and your signature are free for everyone.
 
 Only real pictures: public-domain works, the studio's own photos and ornaments. No AI-generated images.

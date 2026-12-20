@@ -41,8 +41,8 @@ export async function checkFillHint(browser: Browser, base: string, check: (ok: 
       const rect = (await hint.boundingBox())!;
       const inside = rect.x >= box.x && rect.x + rect.width <= box.x + box.width
         && rect.y > y && rect.y + rect.height <= box.y + box.height;
-      check(inside && words.includes(mouse ? 'Один щелчок' : 'Одно касание')
-        && words.includes('за краем экрана') && words.includes('не меньше 32 клеток') && words.includes('четверть узора'),
+      check(inside && words.includes(mouse ? 'Один щелчок' : 'Два касания')
+        && words.includes('вся группа') && words.includes('за краем') && rect.height <= 60,
       'совет о заливке ' + mode + ', высота ' + rect.height + ' — ' + words);
     } finally {
       await ctx.close();

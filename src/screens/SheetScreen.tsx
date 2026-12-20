@@ -280,7 +280,7 @@ export function SheetScreen({ onBack, onOpen }: { onBack: () => void; onOpen: (p
                   <Txt>{info.meta}</Txt>
                   <Txt dim style={styles.small}>{info.stats}</Txt>
                   {pic.trial ? <Txt dim style={styles.small}>{T.sheet.notForRelease}</Txt> : null}
-                  {work ? <Txt bold testID={`sheet-work-${pic.id}`}>{T.sheet.progress(Math.floor((work.done * 100) / Math.max(1, work.total)))}</Txt> : null}
+                  {work ? <Txt bold testID={`sheet-work-${pic.id}`}>{T.sheet.progress((work.done * 100) / Math.max(1, work.total))}</Txt> : null}
                 </View>
               </Pressable>
               {/* отметка и комментарий — вне нажимаемой части: нажатие на них картинку не открывает */}
