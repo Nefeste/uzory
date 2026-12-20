@@ -8,8 +8,19 @@ import { normalizePlayer } from '../../src/engine/player';
 describe('подсказки', () => {
   const at = (done: HintId[], taps = 0, percent = 0, left = 50) => currentHint({ done, taps, percent, left });
 
-  test('заливка после стежка и проводки, только когда доступна и есть что заполнять', () => {
-    const state = { done: hintsAfter([], 'tap'), taps: 1, percent: 1, left: 72, teachFill: true };
+  test('от первого стежка до заметной части узора, в том числе после возврата', () => {
+    const state = { done: hintsAfter([], 'tap'), taps: 1, percent: 0, left: 72, teachFill: true };
+    expect(currentHint(state)).toBe('brush');
+    const row = { ...state, done: hintsAfter([], 'brush'), taps: 0 };
+    expect(currentHint({ ...row, percent: Math.floor(100 * 15 / 157) })).toBeNull();
+    expect(currentHint({ ...row, percent: Math.floor(100 * 16 / 157) })).toBe('fill');
+    expect(currentHint({ ...state, taps: 0, percent: 9 })).toBe('brush');
+    expect(currentHint({ ...state, taps: 16, percent: 10 })).toBe('fill');
+    expect(currentHint({ ...state, done: hintsAfter([], 'fill'), percent: 10 })).toBeNull();
+  });
+
+  test('совет о заливке, только когда доступна и есть что заполнять', () => {
+    const state = { done: hintsAfter([], 'tap'), taps: 1, percent: 10, left: 72, teachFill: true };
     expect(currentHint({ ...state, done: [] })).toBe('start');
     expect(currentHint(state)).toBe('fill');
     expect(currentHint({ ...state, done: hintsAfter([], 'brush') })).toBe('fill');
@@ -17,7 +28,7 @@ describe('подсказки', () => {
     expect(currentHint({ ...state, left: 1, done: ['start', 'where'] })).toBeNull();
     expect(currentHint({ ...state, left: 0 })).toBeNull();
     expect(currentHint({ ...state, left: 4 })).toBe('where');
-    expect(currentHint({ ...state, taps: HINT_TAPS })).toBe('brush');
+    expect(currentHint({ ...state, teachFill: false, taps: HINT_TAPS })).toBe('brush');
     expect(currentHint({ ...state, percent: HINT_HALF })).toBe('zoom');
   });
 
@@ -135,4 +146,16 @@ test('доля на главной совпадает с канвой и до п
   }
   expect(ru.home.continue(100 / 157)).toContain('<1 %');
   expect(ru.home.continue(1000 / 157)).toEndWith('6 %');
+});
+
+test('заливка после касания не засчитывает кисть вместо игрока', () => {
+  const tapped = hintsAfter([], 'tap');
+  const filled = hintsAfter(tapped, 'fill');
+  for (const next of ['fill', 'where', 'zoom'] as const) {
+    const done = hintsPassed(filled, 'brush', next);
+    expect(done).toEqual(['start', 'fill']);
+    const state = { taps: HINT_TAPS, left: 60, percent: 45, teachFill: true };
+    expect(currentHint({ ...state, done })).toBe('brush');
+    expect(currentHint({ ...state, done: hintsAfter(done, 'brush') })).toBeNull();
+  }
 });

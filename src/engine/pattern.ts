@@ -73,9 +73,12 @@ export function stitchable(p: Pattern): number {
 }
 
 /** Размер по числу вышиваемых клеток (docs/08-game-design.md, «Размеры узоров»). */
+export const SMALL_LIMIT = 1600;
+export const MEDIUM_LIMIT = 4900;
+
 export function sizeClass(p: Pattern): SizeClass {
   const n = stitchable(p);
-  return n <= 1600 ? 'S' : n <= 4900 ? 'M' : n <= 14400 ? 'L' : 'XL';
+  return n <= SMALL_LIMIT ? 'S' : n <= MEDIUM_LIMIT ? 'M' : n <= 14400 ? 'L' : 'XL';
 }
 
 /** Картинкой дня бывают только малые и средние (docs/08-game-design.md, «Картинка дня»). */

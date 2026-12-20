@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { type Camera, canvasPosition, isWholeView, openCamera } from '../canvas/camera';
+import { type Camera, canvasPosition, centerOn, cornerView, OPEN_DP, isWholeView, openCamera } from '../canvas/camera';
 import { fieldOf } from '../canvas/shader';
 import { type CanvasApi, StitchCanvas } from '../canvas/StitchCanvas';
 import { DIGIT_FONT_SIZE } from '../canvas/textures';
@@ -15,7 +15,7 @@ import { mouseHints, currentHint, type HintAction, type HintId, hintsAfter, hint
 import { type CanvasId, canvasLook, suitedCanvas } from '../engine/looks';
 import type { PackPicture } from '../engine/pack';
 import type { Pattern } from '../engine/pattern';
-import { fillPreview, fillRegion, fillWillAsk, firstThreadPosition, wholeThreadFill, nearestGroup, nextThread } from '../engine/regions';
+import { fillPreview, fillRegion, fillWillAsk, firstThreadPosition, wholeThreadFill, nearestGroup, nextThread, separateCorners } from '../engine/regions';
 import { openingThread, threadFocus } from '../engine/threadFocus';
 import { T } from '../i18n';
 import { hasMusic, musicEnabled, musicEnter, musicLeave, musicNext, musicStart, musicStitch } from '../state/music';
@@ -120,7 +120,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
       if (!openId) onStarted?.(s.id);
       s.onSaveError = () => setLine({ text: Platform.OS === 'web' ? T.stitch.saveFailedWeb : T.stitch.saveFailed });
       const first = openingThread(s.state.left, initialThread ?? s.at?.thread);
-      if (!openId && !s.at && !s.mystery) s.at = firstThreadPosition(pattern, first);
+      if (!openId && !s.at) s.at = firstThreadPosition(pattern, first);
       setChoice(first);
       setShowMap(!s.mystery && s.at?.map === true);
       setSession(s);
@@ -288,6 +288,13 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
       musicStitch();
     }
     after(session, t);
+    // Предложить общий вид только там, где он действительно доступен по нажатию.
+    if (ok.length && settings.hints && pic?.id === 'first-picture' && size && separateCorners(pattern, session.state.stitched, t)) {
+      const c = api.current?.camera();
+      if (c && cornerView(pattern.w, pattern.h, size.w, size.h, c.s, settings.bigNumbers, showMap)) {
+        setLine({ text: T.stitch.allCorners });
+      }
+    }
   };
 
   const onFill = (cell: number) => {
@@ -324,17 +331,23 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
     const g = nearestGroup(pattern, session.state.stitched, t, (size.w / 2 - c.tx) / c.s, (size.h / 2 - c.ty) / c.s);
     if (g) {
       // Убираем предложение выбрать чужую нить от прежнего касания.
-      const count = settings.hints && settings.fill && pic?.id === 'first-picture'
-        ? fillRegion(pattern, session.state.stitched, g.cells[0]).length : 0;
-      setLine(count > 1 && !finishTip ? { text: T.stitch.group(count, fillWillAsk(count)) } : null);
-      api.current?.flyTo(g);
+      const first = pic?.id === 'first-picture';
+      const count = first ? fillRegion(pattern, session.state.stitched, g.cells[0]).length : 0;
+      const corners = first && separateCorners(pattern, session.state.stitched, t);
+      const view = corners && cornerView(pattern.w, pattern.h, size.w, size.h, c.s, settings.bigNumbers, showMap);
+      const focus = corners && !view && !settings.bigNumbers && c.s < OPEN_DP
+        ? centerOn(g.cx, g.cy, OPEN_DP, size.w, size.h) : undefined;
+      const tip = settings.hints && settings.fill && count > 1 && !finishTip;
+      setLine(tip ? { text: view ? T.stitch.corners(count) : T.stitch.group(count, fillWillAsk(count)) } : null);
+      api.current?.flyTo(g, view || focus);
       setMove((n) => n + 1);
     }
   };
 
   const tips = mouse ? T.stitch.hintsMouse : T.stitch.hints;
   const hintText = overview ? tips.overview : finishTip ? tips.finish : wholeTip ? tips.whole : hint ? tips[hint] : null;
-  const shown = line ?? (hintText ? { text: hintText } : null);
+  // Отпускание после пипетки может прислать старое предложение выбрать уже активную нить.
+  const shown = (line?.pick === selected ? null : line) ?? (hintText ? { text: hintText } : null);
   // «Тайна»: до последнего стежка ни названия, ни «О картине», ни мини-карты, ни силуэта издалека
   const mystery = !!newMystery || !!session?.mystery;
   const about = !mystery && !!pic && hasAbout(pic);
@@ -386,7 +399,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
           <Animated.View entering={Platform.OS === 'web' ? undefined : FadeInDown.duration(180)}
             exiting={Platform.OS === 'web' ? undefined : FadeOutDown.duration(180)}
             style={[styles.line, { backgroundColor: theme.surface, borderColor: theme.border }, shown.pick === undefined && styles.through]}
-            testID={line ? 'hint' : overview ? 'hint-overview' : finishTip ? 'hint-finish' : wholeTip ? 'hint-whole' : `hint-${hint}`}>
+            testID={line && line.pick !== selected ? 'hint' : overview ? 'hint-overview' : finishTip ? 'hint-finish' : wholeTip ? 'hint-whole' : `hint-${hint}`}>
             <Txt style={styles.lineText}>{shown.text}</Txt>
             {shown.pick !== undefined ? (
               <Button small kind="secondary" label={T.stitch.pick} testID="pick"

@@ -47,13 +47,13 @@ export function LibraryScreen({ onBack, onOpen, onCollection, onMystery }: {
   const mystery = (
     <Card style={styles.mystery} testID="mystery">
       <Txt title style={styles.h}>{T.mystery.title}</Txt>
-      <Txt dim>{T.mystery.note}</Txt>
+      <Txt dim>{open && openPic ? T.mystery.resume : T.mystery.note}</Txt>
       {open && openPic ? (
         <Button label={T.mystery.continue(percentOf(open))} onPress={() => onMystery(openPic, open.id)} testID="mystery-continue" />
       ) : (
         <View style={styles.sizes}>
           {(['S', 'M', 'L'] as const).map((s) => (
-            <Button key={s} kind="secondary" small label={T.mystery.sizes[s]} onPress={() => pick(s)} testID={`mystery-${s}`} style={styles.size} />
+            <Button key={s} kind="secondary" small lines={2} label={T.mystery.sizes[s]} onPress={() => pick(s)} testID={`mystery-${s}`} style={styles.size} />
           ))}
         </View>
       )}
@@ -96,8 +96,8 @@ export function LibraryScreen({ onBack, onOpen, onCollection, onMystery }: {
 const styles = StyleSheet.create({
   wait: { margin: 24 },
   mystery: { marginHorizontal: 16, gap: 8 },
-  sizes: { flexDirection: 'row', gap: 8 },
-  size: { flexGrow: 1, flexBasis: 0 },
+  sizes: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  size: { flexGrow: 1, flexBasis: 'auto', minWidth: 90, minHeight: 56, paddingHorizontal: 2 },
   list: { paddingVertical: 12, gap: 18 },
   row: { gap: 8 },
   head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
