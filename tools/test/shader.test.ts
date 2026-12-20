@@ -314,3 +314,28 @@ test('первый кадр закрывает подложку загрузки
     expect(f.pixels.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true);
   }
 }, 60_000);
+
+test('блик только у тёмной нити на чёрном фоне, центр и экспорт не перекрашены', async () => {
+  const row = { ...p, w: 3, h: 1, cells: new Uint8Array([0, 1, CANVAS]),
+    threads: [{ rgb: 0x1c3b34, name: 'ель' }, { rgb: 0xe2b060, name: 'мёд' }] };
+  const s = 21;
+  for (const near of [true, false]) {
+    const draw = (ghost: boolean) => renderFrame(row, new Uint8Array([1, 1, 0]), {
+      width: 3 * s, height: s, tx: 0, ty: 0, s, near, ghost, canvas: CANVASES.find((c) => c.id === 'black')!,
+    });
+    const original = await draw(false);
+    const framed = await draw(true);
+    let lit = 0;
+    let changedOutside = 0;
+    for (let y = 0; y < s; y++) {
+      for (let x = 0; x < 3 * s; x++) {
+        const i = (y * 3 * s + x) * 4 + 1;
+        const diff = framed.pixels[i] - original.pixels[i];
+        if (x < s && diff > 20) lit++;
+        if ((x >= s || (x === 10 && y === 10)) && diff !== 0) changedOutside++;
+      }
+    }
+    expect(lit).toBeGreaterThan(60);
+    expect(changedOutside).toBe(0);
+  }
+}, 60_000);
