@@ -264,7 +264,8 @@ half number(float2 f, float n, float bold) {
   float ones = n - tens * 10.0;
   float two = step(9.5, n);
   float gh = 0.70;
-  float gw = gh * glyph.x / glyph.y;
+  // Keep the full height. Give two-digit labels more space between neighbouring cells.
+  float gw = gh * glyph.x / glyph.y * (1.0 - 0.18 * two);
   float2 box = float2(gw, gh);
   float2 q1 = (f - float2(0.5 + two * gw * 0.46, 0.5)) / box + 0.5;
   float2 q2 = (f - float2(0.5 - gw * 0.46, 0.5)) / box + 0.5;

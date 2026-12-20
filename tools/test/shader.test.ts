@@ -283,3 +283,24 @@ describe('сцена: поле за краем узора и виньетка', 
     expect(Math.abs(at(scene, width / 2, height / 2) - at(plain, width / 2, height / 2))).toBeLessThan(0.002);
   });
 });
+
+test('1, 10, 11, 11 — между соседними парами больше места, чем между единицами', async () => {
+  const row = { ...p, w: 4, h: 1, cells: new Uint8Array([0, 9, 10, 10]) };
+  for (const s of [18, 28, 36]) {
+    const width = s * row.w;
+    const f = await renderFrame(row, new Uint8Array(row.w), { width, height: s, tx: 0, ty: 0, s, near: true, font: true, selected: -1 });
+    // Проекция тёмной части цифр в средней полосе, без отверстий по углам.
+    let ink = '';
+    for (let x = 0; x < width; x++) {
+      let dark = false;
+      for (let y = Math.floor(s / 4); y < Math.floor(s / 4) + s / 2; y++) {
+        if (f.pixels[(y * width + x) * 4] < 145) dark = true;
+      }
+      ink += dark ? '#' : '.';
+    }
+    const parts = ink.slice(2 * s).match(/^\.*#+(\.+)#+(\.+)#+(\.+)#+\.*$/);
+    expect(parts).not.toBeNull();
+    expect(parts![2].length).toBeGreaterThan(2 * Math.max(parts![1].length, parts![3].length));
+    expect(ink.slice(s, s * 2).match(/#+/g)).toHaveLength(2);
+  }
+}, 60_000);
