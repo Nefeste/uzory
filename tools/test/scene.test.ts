@@ -86,3 +86,15 @@ describe('«Поделиться» с 0.21.0', () => {
     expect(shareLayout(10, 8, true, { mat: false, carved: true })).toEqual(shareLayout(10, 8, true));
   });
 });
+
+test('пяльцы на короткой сцене — видны обе петли, винт и низ обода', () => {
+  for (const [width, height] of [[320, 240], [360, 257], [720, 240], [412, 680]]) {
+    for (const hang of [true, false]) {
+      const { frame, nail } = stageLayout({ ...spec, hoop: true, hang }, width, height, MAX_DP, MARGIN_DP);
+      expect(frame.y).toBeGreaterThanOrEqual(30);
+      expect(frame.y + frame.h).toBeLessThanOrEqual(height - MARGIN_DP);
+      expect(frame.w).toBe(frame.h);
+      if (hang) expect(nail!.y).toBeGreaterThan(0);
+    }
+  }
+});

@@ -283,3 +283,59 @@ describe('сцена: поле за краем узора и виньетка', 
     expect(Math.abs(at(scene, width / 2, height / 2) - at(plain, width / 2, height / 2))).toBeLessThan(0.002);
   });
 });
+
+test('1, 10, 11, 11 — между соседними парами больше места, чем между единицами', async () => {
+  const row = { ...p, w: 4, h: 1, cells: new Uint8Array([0, 9, 10, 10]) };
+  for (const s of [18, 28, 36]) {
+    const width = s * row.w;
+    const f = await renderFrame(row, new Uint8Array(row.w), { width, height: s, tx: 0, ty: 0, s, near: true, font: true, selected: -1 });
+    // Проекция тёмной части цифр в средней полосе, без отверстий по углам.
+    let ink = '';
+    for (let x = 0; x < width; x++) {
+      let dark = false;
+      for (let y = Math.floor(s / 4); y < Math.floor(s / 4) + s / 2; y++) {
+        if (f.pixels[(y * width + x) * 4] < 145) dark = true;
+      }
+      ink += dark ? '#' : '.';
+    }
+    const parts = ink.slice(2 * s).match(/^\.*#+(\.+)#+(\.+)#+(\.+)#+\.*$/);
+    expect(parts).not.toBeNull();
+    expect(parts![2].length).toBeGreaterThan(2 * Math.max(parts![1].length, parts![3].length));
+    expect(ink.slice(s, s * 2).match(/#+/g)).toHaveLength(2);
+  }
+}, 60_000);
+
+test('первый кадр закрывает подложку загрузки на поле, ткани и стежках', async () => {
+  const row = { ...p, w: 3, h: 1, cells: new Uint8Array([0, CANVAS, 1]) };
+  for (const dark of [false, true]) {
+    const f = await renderFrame(row, new Uint8Array([0, 0, 1]), {
+      width: 120, height: 52, s: 28, tx: 12, ty: 10, near: true, font: true, dark, scene: true,
+    });
+    expect(f.pixels.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true);
+  }
+}, 60_000);
+
+test('блик только у тёмной нити на чёрном фоне, центр и экспорт не перекрашены', async () => {
+  const row = { ...p, w: 3, h: 1, cells: new Uint8Array([0, 1, CANVAS]),
+    threads: [{ rgb: 0x1c3b34, name: 'ель' }, { rgb: 0xe2b060, name: 'мёд' }] };
+  const s = 21;
+  for (const near of [true, false]) {
+    const draw = (ghost: boolean) => renderFrame(row, new Uint8Array([1, 1, 0]), {
+      width: 3 * s, height: s, tx: 0, ty: 0, s, near, ghost, canvas: CANVASES.find((c) => c.id === 'black')!,
+    });
+    const original = await draw(false);
+    const framed = await draw(true);
+    let lit = 0;
+    let changedOutside = 0;
+    for (let y = 0; y < s; y++) {
+      for (let x = 0; x < 3 * s; x++) {
+        const i = (y * 3 * s + x) * 4 + 1;
+        const diff = framed.pixels[i] - original.pixels[i];
+        if (x < s && diff > 20) lit++;
+        if ((x >= s || (x === 10 && y === 10)) && diff !== 0) changedOutside++;
+      }
+    }
+    expect(lit).toBeGreaterThan(60);
+    expect(changedOutside).toBe(0);
+  }
+}, 60_000);

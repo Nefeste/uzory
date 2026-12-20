@@ -15,7 +15,7 @@ import { mouseHints, currentHint, type HintAction, type HintId, hintsAfter, hint
 import { type CanvasId, canvasLook, suitedCanvas } from '../engine/looks';
 import type { PackPicture } from '../engine/pack';
 import type { Pattern } from '../engine/pattern';
-import { fillPreview, fillRegion, firstThreadPosition, nearestGroup, nextThread } from '../engine/regions';
+import { fillPreview, fillRegion, fillWillAsk, firstThreadPosition, wholeThreadFill, nearestGroup, nextThread } from '../engine/regions';
 import { openingThread, threadFocus } from '../engine/threadFocus';
 import { T } from '../i18n';
 import { hasMusic, musicEnabled, musicEnter, musicLeave, musicNext, musicStart, musicStitch } from '../state/music';
@@ -196,7 +196,10 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   const done = player.player.hints;
   const canTeach = settings.hints && player.loaded && !!session && !session.state.finished && !broken && !!size && !!font;
   const overview = canTeach && numbers === false;
-  const hint: HintId | null = canTeach && numbers
+  const wholeTip = canTeach && numbers && settings.fill && pic?.id === 'first-picture' && session
+    && wholeThreadFill(pattern, session.state.stitched, selected, left);
+  const finishTip = wholeTip && session && left === session.state.total - session.state.done;
+  const hint: HintId | null = canTeach && numbers && !wholeTip
     ? currentHint({ done, taps, percent, left, teachFill: settings.fill && pic?.id === 'first-picture' }) : null;
   // подсказку сменила другая — прежняя прочитана (src/engine/hints.ts)
   const shownHint = useRef<HintId | null>(null);
@@ -276,6 +279,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
 
   const applyFill = (t: number, region: number[]) => {
     if (!session || !region.length) return;
+    setLine(null);
     const ok = session.stitch(t, region, Date.now(), true);
     api.current?.stitch(ok);
     if (ok.length) {
@@ -296,6 +300,12 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
     else setPendingFill({ thread, cells, done, percent: result });
   };
 
+  const declineFill = () => {
+    if (pendingFill && session && settings.hints && pendingFill.done === session.state.done
+      && !fillWillAsk(pendingFill.cells.length)) setLine({ text: T.stitch.boundary });
+    setPendingFill(null);
+  };
+
   const acceptFill = () => {
     setPendingFill(null);
     // Пока окно открывается, мог прийти ещё один штрих. Не применять устаревшее предложение дважды.
@@ -313,13 +323,17 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
     const c: Camera = api.current?.camera() ?? { s: 1, tx: 0, ty: 0 };
     const g = nearestGroup(pattern, session.state.stitched, t, (size.w / 2 - c.tx) / c.s, (size.h / 2 - c.ty) / c.s);
     if (g) {
+      // Убираем предложение выбрать чужую нить от прежнего касания.
+      const count = settings.hints && settings.fill && pic?.id === 'first-picture'
+        ? fillRegion(pattern, session.state.stitched, g.cells[0]).length : 0;
+      setLine(count > 1 && !finishTip ? { text: T.stitch.group(count, fillWillAsk(count)) } : null);
       api.current?.flyTo(g);
       setMove((n) => n + 1);
     }
   };
 
   const tips = mouse ? T.stitch.hintsMouse : T.stitch.hints;
-  const hintText = overview ? tips.overview : hint ? tips[hint] : null;
+  const hintText = overview ? tips.overview : finishTip ? tips.finish : wholeTip ? tips.whole : hint ? tips[hint] : null;
   const shown = line ?? (hintText ? { text: hintText } : null);
   // «Тайна»: до последнего стежка ни названия, ни «О картине», ни мини-карты, ни силуэта издалека
   const mystery = !!newMystery || !!session?.mystery;
@@ -342,6 +356,15 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
         sizeRef.current = next;
         setSize(next);
       }} testID="canvas">
+        {/* Палитра появляется до первого кадра. Непрозрачная канва сама закроет надпись. */}
+        {!broken ? (
+          <View style={[StyleSheet.absoluteFill, styles.underlay]} aria-hidden={numbers !== null}>
+            <View style={[styles.wait, { backgroundColor: theme.surface }]}>
+              {(!session || !font || !size) ? <ActivityIndicator color={theme.accent} /> : null}
+              <Txt>{T.common.loading}</Txt>
+            </View>
+          </View>
+        ) : null}
         {broken ? <Txt style={styles.msg}>{T.stitch.broken}</Txt>
           : size && font && session ? (
             <StitchCanvas canvas={look}
@@ -352,9 +375,9 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
               initial={openCamera(pattern.w, pattern.h, size.w, size.h, settings.bigNumbers, session.at)}
               onStroke={onStroke} onForeign={onForeign} onPick={onPick} onFill={onFill} onTick={tick}
               onNumbers={setNumbers}
-              onCamera={() => { act('camera'); setMove((n) => n + 1); }}
+              onCamera={() => { setLine(null); act('camera'); setMove((n) => n + 1); }}
             />
-          ) : <ActivityIndicator style={styles.msg} color={theme.accent} />}
+          ) : null}
         {/* доля вышитого — тонкой линией кумачом по верху канвы: прогресс виден краем глаза (3.5) */}
         <View style={[styles.progress, { width: `${progress}%`, backgroundColor: theme.accent }]} testID="progress-line" />
         {shown && !finishing ? (
@@ -363,7 +386,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
           <Animated.View entering={Platform.OS === 'web' ? undefined : FadeInDown.duration(180)}
             exiting={Platform.OS === 'web' ? undefined : FadeOutDown.duration(180)}
             style={[styles.line, { backgroundColor: theme.surface, borderColor: theme.border }, shown.pick === undefined && styles.through]}
-            testID={line ? 'hint' : overview ? 'hint-overview' : `hint-${hint}`}>
+            testID={line ? 'hint' : overview ? 'hint-overview' : finishTip ? 'hint-finish' : wholeTip ? 'hint-whole' : `hint-${hint}`}>
             <Txt style={styles.lineText}>{shown.text}</Txt>
             {shown.pick !== undefined ? (
               <Button small kind="secondary" label={T.stitch.pick} testID="pick"
@@ -411,7 +434,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
           </Pressable>
         ) : null}
       </View>
-      <Dialog onClose={() => setPendingFill(null)} notice={pendingFill ? {
+      <Dialog onClose={declineFill} notice={pendingFill ? {
         title: T.stitch.fillTitle,
         text: T.stitch.fillAmount(pendingFill.cells.length, pendingFill.percent),
         choice: { accept: T.stitch.fillAll, decline: T.stitch.fillByHand, onAccept: acceptFill },
@@ -447,6 +470,8 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
 const styles = StyleSheet.create({
   canvas: { flex: 1, overflow: 'hidden' },
   msg: { margin: 24 },
+  underlay: { pointerEvents: 'none', alignItems: 'center', justifyContent: 'center' },
+  wait: { padding: 12, gap: 8, borderRadius: 6 },
   right: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   menuBtn: { width: 30, height: 40, alignItems: 'center', justifyContent: 'center' },
   // строка — поверх канвы: её появление не меняет размер канвы и не сдвигает клетки

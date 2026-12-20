@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { shortOrnament } from '../engine/shortOrnament';
 import { clothRgb, workCanvas } from '../engine/looks';
 import type { PackPicture } from '../engine/pack';
 import { estimateMinutes } from '../engine/pattern';
@@ -16,7 +17,7 @@ import { PHOTO_PICK } from '../state/photo';
 import { usePlayer } from '../state/player';
 import { useSettings } from '../state/settings';
 import { hideSplash } from '../state/splash';
-import { loadIndex, type WorkEntry, workStitched } from '../state/works';
+import { loadSavedIndex, type WorkEntry, workStitched } from '../state/works';
 import { Button, Card, Screen, Txt } from '../ui/components';
 import { SvetlitsaCard } from '../ui/SvetlitsaCard';
 import { APP_BUILD, APP_VERSION, INTERNAL } from '../version';
@@ -25,7 +26,7 @@ import { APP_BUILD, APP_VERSION, INTERNAL } from '../version';
 export const CHECKS = INTERNAL;
 
 const keyOf = (p: PackPicture) => `${p.id}@${p.v}`;
-const percentOf = (w: WorkEntry) => Math.floor((w.done * 100) / Math.max(1, w.total));
+const percentOf = (w: WorkEntry) => (w.done * 100) / Math.max(1, w.total);
 
 export function HomeScreen({ onStitch, onSettings, onLibrary, onWorks, onCalendar, onSheet, onBench, onScrollBench, onFile, onMine, onSvetlitsa, onPlusSample }: {
   onStitch: (pic: PackPicture, workId?: string) => void;
@@ -51,7 +52,7 @@ export function HomeScreen({ onStitch, onSettings, onLibrary, onWorks, onCalenda
   const netLine = net.line === 'update' ? T.home.netUpdate : net.line === 'space' ? T.home.netSpace : net.notice;
   const [works, setWorks] = useState<WorkEntry[] | null>(null);
   useEffect(() => {
-    void loadIndex().then(setWorks);
+    void loadSavedIndex().then(setWorks);
   }, []);
 
   const first = pictureById(FIRST_PICTURE);
@@ -79,6 +80,9 @@ export function HomeScreen({ onStitch, onSettings, onLibrary, onWorks, onCalenda
   // последняя открытая работа, кроме той, что уже на карточке
   const last = works?.find((w) => !w.finished && (!pic || w.pattern !== keyOf(pic) || w.mystery) && patternByKey(w.pattern));
   const lastPic = last ? patternByKey(last.pattern)?.pic : undefined;
+
+  const short = firstWork?.finished && works?.length === 1 && pic && pattern && !isFirst
+    ? shortOrnament(all, pic.id, estimateMinutes(pattern), (p) => estimateMinutes(patternOf(p))) : undefined;
 
   // превью — приглушённым цветом, пока не начата; начатая — полным цветом там, где вышито; готовая — целиком
   const previewKey = pic ? `${keyOf(pic)} ${work?.id ?? ''} ${work?.done ?? 0} ${work?.finished ? 1 : 0} ${work?.canvas ?? ''}` : '';
@@ -141,6 +145,10 @@ export function HomeScreen({ onStitch, onSettings, onLibrary, onWorks, onCalenda
             {last && lastPic ? (
               <Button kind="secondary" label={T.home.last(last.mystery ? T.mystery.title : lastPic.title, percentOf(last))} lines={2}
                 onPress={() => onStitch(lastPic, last.id)} testID="continue" />
+            ) : null}
+            {short ? (
+              <Button kind="secondary" lines={2} label={T.home.short(short.title, short.palette.length, estimateMinutes(patternOf(short)))}
+                onPress={() => onStitch(short)} testID="home-short" />
             ) : null}
             <SvetlitsaCard works={works} onOpen={onSvetlitsa} />
             <View style={styles.nav}>

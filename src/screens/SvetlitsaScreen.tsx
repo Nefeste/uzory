@@ -7,8 +7,8 @@ import { useFont } from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, PixelRatio, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
-import { wallOf } from '../engine/gallery';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { wallOf, wallStatus } from '../engine/gallery';
 import type { WallLook } from '../engine/looks';
 import { T } from '../i18n';
 import { pieceUri, wallImage, wallPng, wallUri } from '../render/gallery';
@@ -30,7 +30,7 @@ export function SvetlitsaScreen({ focus, onBack, onOpen, onLooks }: {
   onOpen: (work: HungWork) => void;
   onLooks: () => void;
 }) {
-  const { theme, settings } = useSettings();
+  const { theme } = useSettings();
   const looks = useLooks();
   const font = useFont(Onest_500Medium, 20);
   const [works, setWorks] = useState<HungWork[] | null>(null);
@@ -105,12 +105,6 @@ export function SvetlitsaScreen({ focus, onBack, onOpen, onLooks }: {
     picturesOf(wall, layout.pieces, works, k);
     return pieceUri(p, k, font);
   }, [focus, layout, focusWall, works, font, k]);
-  useEffect(() => {
-    if (!piece || !settings.haptics || Platform.OS === 'web') return;
-    // щелчок — когда работа садится на гвоздь
-    const t = setTimeout(() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light), 1000);
-    return () => clearTimeout(t);
-  }, [piece, settings.haptics]);
 
   const share = async () => {
     if (!layout || !area || !works || !font || sharing) return;
@@ -150,19 +144,15 @@ export function SvetlitsaScreen({ focus, onBack, onOpen, onLooks }: {
                 const uri = uris.get(`${i} ${lookKey}`);
                 return (
                   <View key={i} style={{ width: area.w, height: area.h }} testID={`svetlitsa-wall-${i}`}>
-                    {uri ? <Animated.Image entering={FadeIn.duration(250)} source={{ uri }} style={{ width: area.w, height: area.h }} testID="svetlitsa-wall-image" />
-                      : <ActivityIndicator style={styles.wait} color={theme.accent} />}
-                    {uri && i === focusWall && piece?.uri ? (
-                      <Animated.Image entering={FadeInUp.duration(700).delay(350)} source={{ uri: piece.uri }} testID="svetlitsa-new"
-                        style={{ position: 'absolute', left: piece.at.x, top: piece.at.y, width: piece.at.w, height: piece.at.h }} />
-                    ) : null}
-                    {plan.items.map((h) => {
-                      const w = works.find((x) => x.id === h.id);
-                      return w ? (
-                        <Pressable key={h.id} onPress={() => onOpen(w)} accessibilityRole="button" accessibilityLabel={w.title} testID={`svetlitsa-work-${h.id}`}
-                          style={{ position: 'absolute', left: h.frame.x, top: h.frame.y, width: h.frame.w, height: h.plaque.y + h.plaque.h - h.frame.y }} />
-                      ) : null;
-                    })}
+                    <WallImages key={lookKey} uri={uri} piece={i === focusWall ? piece : null}>
+                      {plan.items.map((h) => {
+                        const w = works.find((x) => x.id === h.id);
+                        return w ? (
+                          <Pressable key={h.id} onPress={() => onOpen(w)} accessibilityRole="button" accessibilityLabel={w.title} testID={`svetlitsa-work-${h.id}`}
+                            style={{ position: 'absolute', left: h.frame.x, top: h.frame.y, width: h.frame.w, height: h.plaque.y + h.plaque.h - h.frame.y }} />
+                        ) : null;
+                      })}
+                    </WallImages>
                   </View>
                 );
               })}
@@ -198,7 +188,51 @@ function EmptyRoom({ w, h, wall, k }: { w: number; h: number; wall: WallLook; k:
   return uri ? <Image source={{ uri }} style={{ position: 'absolute', left: 0, top: 0, width: w, height: h }} /> : null;
 }
 
+function WallImages({ uri, piece, children }: {
+  uri: string | null | undefined;
+  piece: ReturnType<typeof pieceUri> | null;
+  children: React.ReactNode;
+}) {
+  const { theme, settings } = useSettings();
+  const [wall, setWall] = useState<'pending' | 'ready' | 'failed'>('pending');
+  const [work, setWork] = useState<'pending' | 'ready' | 'failed'>('pending');
+  const status = wallStatus(uri === null ? 'failed' : wall, piece ? (piece.uri ? work : 'failed') : undefined);
+  const offset = useSharedValue(-18);
+  const motion = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }));
+  const hang = status === 'ready' && !!piece;
+  useEffect(() => {
+    if (!hang) return;
+    offset.set(withTiming(0, { duration: 420 }));
+    if (!settings.haptics || Platform.OS === 'web') return;
+    const t = setTimeout(() => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light), 420);
+    return () => clearTimeout(t);
+  }, [hang, offset, settings.haptics]);
+
+  if (status === 'failed') return <Txt style={styles.wait}>{T.svetlitsa.loadFailed}</Txt>;
+  return (
+    <>
+      <View style={[StyleSheet.absoluteFill, { opacity: status === 'ready' ? 1 : 0 }]}>
+        {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} testID="svetlitsa-wall-image"
+          fadeDuration={0} onLoad={() => setWall('ready')} onError={() => setWall('failed')} /> : null}
+        {piece?.uri ? (
+          <Animated.Image source={{ uri: piece.uri }} testID="svetlitsa-new" fadeDuration={0}
+            onLoad={() => setWork('ready')} onError={() => setWork('failed')}
+            style={[{ position: 'absolute', left: piece.at.x, top: piece.at.y, width: piece.at.w, height: piece.at.h }, motion]} />
+        ) : null}
+        {status === 'ready' ? children : null}
+      </View>
+      {status === 'pending' ? (
+        <View style={styles.loading} testID="svetlitsa-loading">
+          <ActivityIndicator color={theme.accent} />
+          <Txt dim>{T.common.loading}</Txt>
+        </View>
+      ) : null}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
   body: { flex: 1 },
   stage: { flex: 1, overflow: 'hidden' },
   wait: { margin: 24 },

@@ -66,3 +66,12 @@ describe('склонения', () => {
     expect(ru.common.percent(65)).toBe(`65${nb}%`);
   });
 });
+
+test('до выбора рамки понятно, где она появится и как работает Светлица', () => {
+  for (const text of [ru.looks.note, ru.looks.settingsNote]) {
+    expect(text).toContain('«Готово»');
+    expect(text).toContain('«Поделиться»');
+    expect(text).toContain('Светлице');
+    expect(text).toContain('сама подбирает');
+  }
+});

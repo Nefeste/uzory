@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { access, type AccessContext } from '../../src/engine/access';
 import { Daily } from '../../src/engine/calendar';
 import { addDays, daysBetween, isDate, localDate, mondayOf, monthGrids } from '../../src/engine/dates';
+import { shortOrnament } from '../../src/engine/shortOrnament';
 import { nextPicture, type Picture } from '../../src/engine/library';
 
 const pic = (id: string, over: Partial<Picture> = {}): Picture => ({
@@ -173,4 +174,14 @@ describe('«Дальше» на «Готово»', () => {
     // картинки нет в списке (скрыта) — с начала коллекции
     expect(nextPicture(pic('x'), undefined, list, openExcept('a'))).toBe(b);
   });
+});
+
+test('короткая вторая работа доступна постоянно и не повторяет картинку дня', () => {
+  const small = { ...pic('next', { collection: 'ornaments', size: 'S', order: 1 }), palette: [1, 2, 3] };
+  const skip: (Picture & { palette: number[] })[] = [{ ...small, hidden: true }, { ...small, trial: true }, { ...small, order: 5 },
+    { ...small, id: 'first-picture' }, { ...small, id: 'today' }, { ...small, palette: [1, 2, 3, 4] }];
+  expect(shortOrnament(skip, 'today', 25, () => 5)).toBeUndefined();
+  expect(shortOrnament([small], 'today', 5, () => 5)).toBeUndefined();
+  expect(shortOrnament([small], 'today', 25, () => 10)).toBeUndefined();
+  expect(shortOrnament([...skip, small], 'today', 25, () => 5)).toBe(small);
 });

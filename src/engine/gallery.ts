@@ -173,3 +173,11 @@ export function pictureIn(cloth: Rect, w: number, h: number, hoop: boolean): Rec
   const ph = h * s;
   return { x: cloth.x + (cloth.w - pw) / 2, y: cloth.y + (cloth.h - ph) / 2, w: pw, h: ph };
 }
+
+type Layer = 'pending' | 'ready' | 'failed';
+
+/** Стена и подвешиваемая работа открываются вместе. У обычной стены второй слой не нужен. */
+export function wallStatus(wall: Layer, piece: Layer = 'ready'): Layer {
+  if (wall === 'failed' || piece === 'failed') return 'failed';
+  return wall === 'ready' && piece === 'ready' ? 'ready' : 'pending';
+}

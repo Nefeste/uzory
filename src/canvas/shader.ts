@@ -264,7 +264,8 @@ half number(float2 f, float n, float bold) {
   float ones = n - tens * 10.0;
   float two = step(9.5, n);
   float gh = 0.70;
-  float gw = gh * glyph.x / glyph.y;
+  // Keep the full height. Give two-digit labels more space between neighbouring cells.
+  float gw = gh * glyph.x / glyph.y * (1.0 - 0.18 * two);
   float2 box = float2(gw, gh);
   float2 q1 = (f - float2(0.5 + two * gw * 0.46, 0.5)) / box + 0.5;
   float2 q2 = (f - float2(0.5 - gw * 0.46, 0.5)) / box + 0.5;
@@ -309,6 +310,12 @@ half4 main(float2 p) {
   }
   half3 col = palette.eval(float2(idx + 0.5, 0.5)).rgb;
   bool sel = abs(idx - selected) < 0.5;
+  // Reflected light on dark yarn against black cloth. Keep the original palette
+  // in the centre, on the map and in the exported picture.
+  half sheen = 0.0;
+  if (done && tCloth.r < 0.2 && (view.z > 0.0 || ghost > 0.5)) {
+    sheen = half(1.0 - smoothstep(0.24, 0.43, float(max(col.r, max(col.g, col.b)))));
+  }
   half3 o;
   if (near < 0.5) {
     half g = pow(luma(col), 0.4545);
@@ -322,6 +329,10 @@ half4 main(float2 p) {
       float edge = 1.0 - smoothstep(0.0, 0.3, min(e.x, e.y));
       o *= half(1.0 - 0.06 * edge * smoothstep(3.0, 8.0, cellPx));
     }
+    if (sheen > 0.0) {
+      float top = 1.0 - smoothstep(0.0, 0.38, min(f.x, f.y));
+      o = mix(o, col * 0.6 + half3(0.4), sheen * half(top));
+    }
     return half4(o * half(vig), 1.0);
   }
   float stripe = step(0.5, fract((p.x + p.y) * 2.0));
@@ -334,6 +345,12 @@ half4 main(float2 p) {
   } else {
     if (done) {
       o = cross(p, f, col, aa, tex, lit, dense);
+      if (sheen > 0.0) {
+        float2 q = f - 0.5;
+        float ridge = abs(abs(q.x) - abs(q.y));
+        float shine = smoothstep(0.02, 0.14, ridge) * (1.0 - smoothstep(0.15, 0.32, ridge));
+        o = mix(o, col * 0.65 + half3(0.35), sheen * half(shine * 0.9));
+      }
     } else {
       half3 base = cloth(p, aa, tex);
       if (sel) base = hatch > 0.5 ? mix(base, col, half(0.45 * stripe)) : mix(base, col, 0.25);

@@ -125,3 +125,14 @@ test('на канве короткий совет, подробные услов
   expect(ru.settings.fillNote).toContain('не меньше 32 клеток');
   expect(ru.settings.fillNote).not.toContain('четверть');
 });
+
+test('доля на главной совпадает с канвой и до первого целого процента', () => {
+  for (const n of [1, 10, 156]) {
+    const p = n * 100 / 157;
+    const label = ru.common.percent(p).replace(/\s/g, ' ');
+    expect(ru.home.continue(p)).toEndWith(label);
+    expect(ru.home.last('Узор', p)).toEndWith(label);
+  }
+  expect(ru.home.continue(100 / 157)).toContain('<1 %');
+  expect(ru.home.continue(1000 / 157)).toEndWith('6 %');
+});
