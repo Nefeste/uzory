@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { type Pattern } from '../../src/engine/pattern';
-import { fillPreview, fillRegion, lastFill } from '../../src/engine/regions';
+import { fillPreview, fillRegion, wholeThreadFill } from '../../src/engine/regions';
 import { Stitching } from '../../src/engine/work';
 import { ru } from '../../src/i18n/ru';
 
@@ -78,13 +78,26 @@ test('первый стежок виден даже до полного проц
 test('предупреждаем о финале только перед целой последней группой без диалога', () => {
   const row = (w: number): Pattern => ({ key: 'row@1', w, h: 1, threads: [{ name: 'лён', rgb: 0 }], cells: new Uint8Array(w) });
   const s = new Uint8Array(33);
-  expect(lastFill(row(20), s, 0, 20)).toBe(true);
-  expect(lastFill(row(32), s, 0, 32)).toBe(true);
-  expect(lastFill(row(33), s, 0, 33)).toBe(false);
-  expect(lastFill(row(1), s, 0, 1)).toBe(false);
+  expect(wholeThreadFill(row(20), s, 0, 20)).toBe(true);
+  expect(wholeThreadFill(row(32), s, 0, 32)).toBe(true);
+  expect(wholeThreadFill(row(33), s, 0, 33)).toBe(false);
+  expect(wholeThreadFill(row(1), s, 0, 1)).toBe(false);
   const split = row(3);
   split.cells[1] = 255;
-  expect(lastFill(split, s, 0, 2)).toBe(false);
+  expect(wholeThreadFill(split, s, 0, 2)).toBe(false);
   s[1] = 1;
-  expect(lastFill(row(20), s, 0, 19)).toBe(false);
+  expect(wholeThreadFill(row(20), s, 0, 19)).toBe(false);
+});
+
+test('первой можно взять цельную нить, даже если до финала ещё далеко', () => {
+  const row: Pattern = { key: 'pair@1', h: 1, w: 22, cells: new Uint8Array(22),
+    threads: [{ name: 'лён', rgb: 1 }, { name: 'мёд', rgb: 2 }] };
+  row.cells.fill(1, 1, 21);
+  const empty = new Uint8Array(22);
+  expect(wholeThreadFill(row, empty, 1, 20)).toBe(true);
+  expect(wholeThreadFill(row, empty, 0, 2)).toBe(false);
+  for (const tips of [ru.stitch.hints, ru.stitch.hintsMouse]) {
+    expect(tips.whole).toContain('без вопроса');
+    expect(tips.finish).toContain('завершит узор');
+  }
 });

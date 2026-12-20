@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { shortOrnament } from '../engine/library';
 import { clothRgb, workCanvas } from '../engine/looks';
 import type { PackPicture } from '../engine/pack';
 import { estimateMinutes } from '../engine/pattern';
@@ -80,6 +81,9 @@ export function HomeScreen({ onStitch, onSettings, onLibrary, onWorks, onCalenda
   const last = works?.find((w) => !w.finished && (!pic || w.pattern !== keyOf(pic) || w.mystery) && patternByKey(w.pattern));
   const lastPic = last ? patternByKey(last.pattern)?.pic : undefined;
 
+  const short = firstWork?.finished && works?.length === 1 && pic && pattern && !isFirst
+    ? shortOrnament(all, pic.id, estimateMinutes(pattern), (p) => estimateMinutes(patternOf(p))) : undefined;
+
   // превью — приглушённым цветом, пока не начата; начатая — полным цветом там, где вышито; готовая — целиком
   const previewKey = pic ? `${keyOf(pic)} ${work?.id ?? ''} ${work?.done ?? 0} ${work?.finished ? 1 : 0} ${work?.canvas ?? ''}` : '';
   const [preview, setPreview] = useState<{ key: string; uri: string | null } | null>(null);
@@ -141,6 +145,10 @@ export function HomeScreen({ onStitch, onSettings, onLibrary, onWorks, onCalenda
             {last && lastPic ? (
               <Button kind="secondary" label={T.home.last(last.mystery ? T.mystery.title : lastPic.title, percentOf(last))} lines={2}
                 onPress={() => onStitch(lastPic, last.id)} testID="continue" />
+            ) : null}
+            {short ? (
+              <Button kind="secondary" lines={2} label={T.home.short(short.title, short.palette.length, estimateMinutes(patternOf(short)))}
+                onPress={() => onStitch(short)} testID="home-short" />
             ) : null}
             <SvetlitsaCard works={works} onOpen={onSvetlitsa} />
             <View style={styles.nav}>
