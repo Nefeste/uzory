@@ -304,3 +304,13 @@ test('1, 10, 11, 11 — между соседними парами больше 
     expect(ink.slice(s, s * 2).match(/#+/g)).toHaveLength(2);
   }
 }, 60_000);
+
+test('первый кадр закрывает подложку загрузки на поле, ткани и стежках', async () => {
+  const row = { ...p, w: 3, h: 1, cells: new Uint8Array([0, CANVAS, 1]) };
+  for (const dark of [false, true]) {
+    const f = await renderFrame(row, new Uint8Array([0, 0, 1]), {
+      width: 120, height: 52, s: 28, tx: 12, ty: 10, near: true, font: true, dark, scene: true,
+    });
+    expect(f.pixels.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true);
+  }
+}, 60_000);

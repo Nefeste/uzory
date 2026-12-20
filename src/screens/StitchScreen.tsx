@@ -344,6 +344,15 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
         sizeRef.current = next;
         setSize(next);
       }} testID="canvas">
+        {/* Палитра появляется до первого кадра. Непрозрачная канва сама закроет надпись. */}
+        {!broken ? (
+          <View style={[StyleSheet.absoluteFill, styles.underlay]} aria-hidden={numbers !== null}>
+            <View style={[styles.wait, { backgroundColor: theme.surface }]}>
+              {(!session || !font || !size) ? <ActivityIndicator color={theme.accent} /> : null}
+              <Txt>{T.common.loading}</Txt>
+            </View>
+          </View>
+        ) : null}
         {broken ? <Txt style={styles.msg}>{T.stitch.broken}</Txt>
           : size && font && session ? (
             <StitchCanvas canvas={look}
@@ -356,7 +365,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
               onNumbers={setNumbers}
               onCamera={() => { act('camera'); setMove((n) => n + 1); }}
             />
-          ) : <ActivityIndicator style={styles.msg} color={theme.accent} />}
+          ) : null}
         {/* доля вышитого — тонкой линией кумачом по верху канвы: прогресс виден краем глаза (3.5) */}
         <View style={[styles.progress, { width: `${progress}%`, backgroundColor: theme.accent }]} testID="progress-line" />
         {shown && !finishing ? (
@@ -449,6 +458,8 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
 const styles = StyleSheet.create({
   canvas: { flex: 1, overflow: 'hidden' },
   msg: { margin: 24 },
+  underlay: { pointerEvents: 'none', alignItems: 'center', justifyContent: 'center' },
+  wait: { padding: 12, gap: 8, borderRadius: 6 },
   right: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   menuBtn: { width: 30, height: 40, alignItems: 'center', justifyContent: 'center' },
   // строка — поверх канвы: её появление не меняет размер канвы и не сдвигает клетки
