@@ -120,7 +120,7 @@ export function firstThreadPosition(p: Pattern, thread: number): { x: number; y:
 
 /** Для маленькой учебной схемы. Нить ещё не начата, вся она — одна область. */
 export function wholeThreadFill(p: Pattern, stitched: Uint8Array, thread: number, remaining: number): boolean {
-  if (thread < 0 || remaining < 2 || fillPreview(remaining, 1, remaining - 1) !== null) return false;
+  if (thread < 0 || remaining < 2 || fillWillAsk(remaining)) return false;
   let start = -1;
   for (let i = 0; i < p.cells.length; i++) {
     if (p.cells[i] !== thread) continue;
@@ -128,4 +128,9 @@ export function wholeThreadFill(p: Pattern, stitched: Uint8Array, thread: number
     start = i;
   }
   return fillRegion(p, stitched, start).length === remaining;
+}
+
+/** Прогноз по ещё пустой клетке. Один стежок ляжет до проверки порога. */
+export function fillWillAsk(group: number): boolean {
+  return fillPreview(group, 1, group - 1) !== null;
 }

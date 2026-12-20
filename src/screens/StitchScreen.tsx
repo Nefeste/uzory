@@ -15,7 +15,7 @@ import { mouseHints, currentHint, type HintAction, type HintId, hintsAfter, hint
 import { type CanvasId, canvasLook, suitedCanvas } from '../engine/looks';
 import type { PackPicture } from '../engine/pack';
 import type { Pattern } from '../engine/pattern';
-import { fillPreview, fillRegion, firstThreadPosition, wholeThreadFill, nearestGroup, nextThread } from '../engine/regions';
+import { fillPreview, fillRegion, fillWillAsk, firstThreadPosition, wholeThreadFill, nearestGroup, nextThread } from '../engine/regions';
 import { openingThread, threadFocus } from '../engine/threadFocus';
 import { T } from '../i18n';
 import { hasMusic, musicEnabled, musicEnter, musicLeave, musicNext, musicStart, musicStitch } from '../state/music';
@@ -279,6 +279,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
 
   const applyFill = (t: number, region: number[]) => {
     if (!session || !region.length) return;
+    setLine(null);
     const ok = session.stitch(t, region, Date.now(), true);
     api.current?.stitch(ok);
     if (ok.length) {
@@ -299,6 +300,12 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
     else setPendingFill({ thread, cells, done, percent: result });
   };
 
+  const declineFill = () => {
+    if (pendingFill && session && settings.hints && pendingFill.done === session.state.done
+      && !fillWillAsk(pendingFill.cells.length)) setLine({ text: T.stitch.boundary });
+    setPendingFill(null);
+  };
+
   const acceptFill = () => {
     setPendingFill(null);
     // Пока окно открывается, мог прийти ещё один штрих. Не применять устаревшее предложение дважды.
@@ -316,6 +323,10 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
     const c: Camera = api.current?.camera() ?? { s: 1, tx: 0, ty: 0 };
     const g = nearestGroup(pattern, session.state.stitched, t, (size.w / 2 - c.tx) / c.s, (size.h / 2 - c.ty) / c.s);
     if (g) {
+      // Убираем предложение выбрать чужую нить от прежнего касания.
+      const count = settings.hints && settings.fill && pic?.id === 'first-picture'
+        ? fillRegion(pattern, session.state.stitched, g.cells[0]).length : 0;
+      setLine(count > 1 && !finishTip ? { text: T.stitch.group(count, fillWillAsk(count)) } : null);
       api.current?.flyTo(g);
       setMove((n) => n + 1);
     }
@@ -364,7 +375,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
               initial={openCamera(pattern.w, pattern.h, size.w, size.h, settings.bigNumbers, session.at)}
               onStroke={onStroke} onForeign={onForeign} onPick={onPick} onFill={onFill} onTick={tick}
               onNumbers={setNumbers}
-              onCamera={() => { act('camera'); setMove((n) => n + 1); }}
+              onCamera={() => { setLine(null); act('camera'); setMove((n) => n + 1); }}
             />
           ) : null}
         {/* доля вышитого — тонкой линией кумачом по верху канвы: прогресс виден краем глаза (3.5) */}
@@ -423,7 +434,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
           </Pressable>
         ) : null}
       </View>
-      <Dialog onClose={() => setPendingFill(null)} notice={pendingFill ? {
+      <Dialog onClose={declineFill} notice={pendingFill ? {
         title: T.stitch.fillTitle,
         text: T.stitch.fillAmount(pendingFill.cells.length, pendingFill.percent),
         choice: { accept: T.stitch.fillAll, decline: T.stitch.fillByHand, onAccept: acceptFill },

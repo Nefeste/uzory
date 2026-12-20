@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { type Pattern } from '../../src/engine/pattern';
-import { fillPreview, fillRegion, wholeThreadFill } from '../../src/engine/regions';
+import { fillPreview, fillRegion, fillWillAsk, wholeThreadFill } from '../../src/engine/regions';
 import { Stitching } from '../../src/engine/work';
 import { ru } from '../../src/i18n/ru';
 
@@ -100,4 +100,13 @@ test('первой можно взять цельную нить, даже ес�
     expect(tips.whole).toContain('без вопроса');
     expect(tips.finish).toContain('завершит узор');
   }
+});
+
+test('после отказа на 32 новый стежок оставит 31 и вопроса уже не будет', () => {
+  expect(fillWillAsk(33)).toBe(true);
+  expect(fillWillAsk(32)).toBe(false);
+  expect(fillWillAsk(31)).toBe(false);
+  expect(ru.stitch.group(5, fillWillAsk(5))).toContain('5 клеток');
+  expect(ru.stitch.group(32, fillWillAsk(32))).toContain('без вопроса');
+  expect(ru.stitch.group(33, fillWillAsk(33))).toContain('спросим');
 });
