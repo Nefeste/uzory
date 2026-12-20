@@ -1,6 +1,5 @@
 // Русский словарь — единственный в 1.0. Значение — строка или функция, где нужны число
 // и склонение (docs/08-game-design.md, «Тон»: на «вы», без восклицаний).
-import { MEDIUM_LIMIT, SMALL_LIMIT } from '../engine/pattern';
 import { pluralRu } from './plural';
 
 const threads = (n: number) => `${n} ${pluralRu(n, 'нить', 'нити', 'нитей')}`;
@@ -116,15 +115,14 @@ export const ru = {
   },
   mystery: {
     title: 'Тайна',
-    note: 'Вышейте узор, чтобы узнать картинку. Выберите число стежков.',
+    note: 'Картинка откроется в конце. Выберите по числу стежков.',
     resume: 'Картинка откроется с последним стежком.',
-    sizes: {
-      S: `Малая\nдо ${SMALL_LIMIT}`,
-      M: `Средняя\n${SMALL_LIMIT + 1}–${MEDIUM_LIMIT}`,
-      L: `Большая\nот ${MEDIUM_LIMIT + 1}`,
-    },
+    other: 'Другие варианты',
+    offer: (size: 'S' | 'M' | 'L', total: number) =>
+      `${{ S: 'Малая', M: 'Средняя', L: 'Большая' }[size]}\n${big(total)}`,
+    amount: (done: number, total: number) => `${big(done)} из ${big(total)}`,
     continue: (pct: number) => `Продолжить тайну · ${pct}\u00a0%`,
-    none: 'Картинок этого размера, которые вы ещё не начинали, не осталось — выберите другой размер.',
+    none: 'Все доступные картинки уже начаты.',
   },
   library: {
     title: 'Библиотека',

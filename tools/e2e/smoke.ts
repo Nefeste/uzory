@@ -41,6 +41,7 @@ import { checkLargeFill } from './large-fill';
 import { checkThreadReturn } from './thread-return';
 import { checkFirstFill } from './first-fill';
 import { checkFillHint } from './fill-hint';
+import { checkPinch } from './pinch';
 import { checkCorners } from './corners';
 import { checkResumeView } from './resume-view';
 import { type MediaEvent, musicRise, riseInTime } from './music-rise';
@@ -2127,6 +2128,7 @@ try {
   await checkThreadReturn(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
   await checkFirstFill(browser, base, check);
   await checkFillHint(browser, base, check);
+  await checkPinch(browser, base, check);
   await checkCorners(browser, base, check, doubleTap);
   await checkResumeView(browser, base, check);
 
@@ -2578,10 +2580,16 @@ try {
   // «Тайна» (issue 117, А): в библиотеке — размер, и канва открывается без названия картинки; пока «тайна»
   // не закончена, в библиотеке — «Продолжить тайну», на главной — «Тайна» вместо названия
   await page.getByTestId('home-library').click();
-  check((await page.getByTestId('mystery-L').innerText()).includes('4901'), 'до выбора большой тайны видна граница стежков');
+  const offerCount = async (size: string) => Number((await page.getByTestId('mystery-' + size).innerText()).replace(/\D/g, ''));
+  check((await offerCount('L')) > 4900, 'до выбора большой тайны видно число стежков');
+  await page.getByTestId('mystery-other').click();
+  const offered = await offerCount('S');
+  check(offered > 0 && offered <= 1600, 'смена вариантов не начинает работу, доступна малая тайна');
   await page.getByTestId('mystery-S').click({ timeout: 10_000 });
   await page.getByTestId('canvas').waitFor({ timeout: 15_000 });
   await page.waitForTimeout(800);
+  const workSize = (await page.getByTestId('mystery-amount').innerText()).replace(/\s/g, '');
+  check(workSize === `0из${offered}`, 'канва открыла обещанное число стежков без подсказки сюжета');
   const secretTitle = await page.getByText('Тайна', { exact: true }).first().isVisible().catch(() => false);
   await page.getByTestId('back').click();
   const goOn = await page.getByTestId('mystery-continue').innerText({ timeout: 10_000 }).catch(() => '');

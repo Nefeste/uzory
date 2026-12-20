@@ -39,12 +39,22 @@ describe('«Тайна»', () => {
   });
 });
 
-test('объём на кнопках соответствует границам реальных размеров', () => {
+test('размер предложения и точное число стежков на двух строках кнопки', () => {
   const size = (n: number) => sizeClass({ cells: new Uint8Array(n) } as Pattern);
-  const labels = ru.mystery.sizes;
   expect([1600, 1601, 4900, 4901, 14401].map(size)).toEqual(['S', 'M', 'M', 'L', 'XL']);
-  expect(labels.S).toContain('1600');
-  expect(labels.M).toContain('1601–4900');
-  expect(labels.L).toContain('4901');
-  for (const label of Object.values(labels)) expect(label.split('\n')).toHaveLength(2);
+  expect(ru.mystery.offer('S', 1600)).toBe('Малая\n1600');
+  expect(ru.mystery.offer('M', 1601)).toBe('Средняя\n1601');
+  expect(ru.mystery.offer('M', 4900)).toBe('Средняя\n4900');
+  expect(ru.mystery.offer('L', 4901)).toBe('Большая\n4901');
+  expect(ru.mystery.offer('L', 34560)).toBe('Большая\n34 560');
+  expect(ru.mystery.amount(548, 34560)).toBe('548 из 34 560');
+});
+
+test('другие варианты меняют схему там, где есть выбор, без потери последней работы', () => {
+  const a = pic('a', 'L');
+  const b = pic('b', 'XL');
+  expect(pickMystery([a, b], () => 0, ['a'])).toBe(b);
+  expect(pickMystery([a, b], () => 1, ['b'])).toBe(a);
+  expect(pickMystery([b], () => 0, ['b'])).toBe(b);
+  expect(pickMystery([], () => 0, ['a'])).toBeNull();
 });

@@ -380,7 +380,12 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
 
   const right = (
     <View style={styles.right}>
-      <Txt dim testID="percent">{T.common.percent(progress)}</Txt>
+      <View style={styles.tally}>
+        <Txt dim testID="percent">{T.common.percent(progress)}</Txt>
+        {mystery && !secretTitle && session ? (
+          <Txt style={styles.amount} testID="mystery-amount">{T.mystery.amount(session.state.done, session.state.total)}</Txt>
+        ) : null}
+      </View>
       <Pressable onPress={() => setPanel(panel ? null : 'menu')} hitSlop={10} accessibilityRole="button"
         accessibilityLabel={T.stitch.menu} style={styles.menuBtn} testID="menu">
         <Icon name="more" color={theme.text} />
@@ -530,6 +535,8 @@ const styles = StyleSheet.create({
   underlay: { pointerEvents: 'none', alignItems: 'center', justifyContent: 'center' },
   wait: { padding: 12, gap: 8, borderRadius: 6 },
   right: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  tally: { alignItems: 'flex-end' },
+  amount: { fontSize: 13 },
   menuBtn: { width: 30, height: 40, alignItems: 'center', justifyContent: 'center' },
   // строка — поверх канвы: её появление не меняет размер канвы и не сдвигает клетки
   line: { position: 'absolute', left: 8, right: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8, borderWidth: StyleSheet.hairlineWidth, borderRadius: 6 },
