@@ -1003,10 +1003,10 @@ try {
       const pt = await cellPoint(page, koltsa, i);
       await doubleTap(page, pt.x, pt.y);
       await page.waitForTimeout(400);
-      if (group.length === 84 || group.length === 68) {
+      if (group.length === 84 || group.length === 68 || group.length === 44) {
         const prompt = (await page.getByTestId('dialog').innerText({ timeout: 6000 })).replace(/\s+/g, ' ');
         const percent = Math.floor(filled.reduce((n, v) => n + v, 0) * 100 / 221);
-        const expected = group.length === 84 ? '83 клетки' : '67 клеток';
+        const expected = group.length === 84 ? '83 клетки' : group.length === 68 ? '67 клеток' : '43 клетки';
         check(prompt.includes(expected) && prompt.includes(percent + ' %'), 'большое кольцо — ' + prompt);
         await page.getByTestId('dialog-accept').click();
         await page.waitForTimeout(400);

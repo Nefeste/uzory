@@ -123,5 +123,5 @@ test('на канве короткий совет, подробные услов
     expect(advice).not.toContain('32');
   }
   expect(ru.settings.fillNote).toContain('не меньше 32 клеток');
-  expect(ru.settings.fillNote).toContain('хотя бы четверть узора');
+  expect(ru.settings.fillNote).not.toContain('четверть');
 });
