@@ -36,6 +36,16 @@ export async function checkLargeFill(browser: Browser, base: string, p: Pattern,
     await double();
     await capture?.(page, 'choice');
     const prompt = await dialog();
+    await id('dialog-preview').tap();
+    await id('fill-preview').waitFor();
+    await page.waitForTimeout(900);
+    await capture?.(page, 'plan');
+    check(await left() === '322' && (await dialog()).includes('294 клетки'), 'просмотр ничего не вышил, показано прежнее число клеток');
+    await page.keyboard.press('+');
+    await id('preview-back').tap();
+    check(await dialog() === prompt, 'возврат из просмотра к тому же выбору');
+    await id('dialog-preview').tap();
+    await id('fill-preview').waitFor();
     await id('dialog-decline').tap();
     await page.waitForTimeout(600);
     const declined = await left();
@@ -48,6 +58,10 @@ export async function checkLargeFill(browser: Browser, base: string, p: Pattern,
     await page.waitForTimeout(600);
     await double();
     const next = await dialog();
+    await id('dialog-preview').tap();
+    await id('fill-preview').waitFor();
+    await page.waitForTimeout(700);
+    check((await dialog()).includes('293 клетки'), 'пересчёт и при просмотре после ручного стежка');
     await capture?.(page, 'recount');
     await id('dialog-accept').tap();
     await page.waitForTimeout(900);
@@ -73,6 +87,8 @@ export async function checkLargeFill(browser: Browser, base: string, p: Pattern,
     check(over && await left() === '322' && !await id('dialog').count(), 'отпускание над кнопкой не приняло заливку, фон закрыл окно');
     await double(372);
     await id('dialog').waitFor({ timeout: 4000 });
+    await id('dialog-preview').tap();
+    await id('fill-preview').waitFor();
     await page.reload();
     await open();
     check(await left() === '322' && !await id('dialog').count(), 'после перезагрузки без выбора остался один стежок');

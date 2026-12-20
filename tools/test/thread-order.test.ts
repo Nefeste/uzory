@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { THREAD_ITEM, THREAD_PADDING, threadOrder } from '../../src/canvas/threadOrder';
+import { THREAD_ITEM, THREAD_PADDING, scrolls, threadOrder } from '../../src/canvas/threadOrder';
 
 test('Берегиня на 360 dp — после последнего красного стежка на x=153 остаётся зелёная № 3', () => {
   const left = new Uint16Array([1, 38, 62, 26]);
@@ -27,4 +27,13 @@ test('в длинном ряду в конец уходят только гот�
   const left = [0, 1, 0, 2, 3, 4, 5];
   expect(threadOrder(left, 360, 2)).toEqual([1, 2, 3, 4, 5, 6, 0]);
   expect(threadOrder(left, 360)).toEqual([1, 3, 4, 5, 6, 0, 2]);
+});
+
+test('при переполнении показываем активную нить, на точной границе всё помещается', () => {
+  const width = 6 * THREAD_ITEM + 2 * THREAD_PADDING;
+  expect(scrolls(6, width)).toBe(false);
+  expect(scrolls(6, width - 1)).toBe(true);
+  expect(scrolls(18, 360)).toBe(true);
+  expect(scrolls(3, 320)).toBe(false);
+  expect(scrolls(18, 0)).toBe(false);
 });

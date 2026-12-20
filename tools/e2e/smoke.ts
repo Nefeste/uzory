@@ -34,6 +34,8 @@ import { buildAll } from '../content/build';
 import { type BuiltCatalog, makeCatalog, signJson } from '../content/catalog';
 import { checkThreadBar } from './thread-bar';
 import { checkZoomTap } from './zoom-tap';
+import { checkPreviewReturn } from './preview-return';
+import { checkThreadPicker } from './thread-picker';
 import { checkThreadSearch } from './thread-search';
 import { checkLargeFill } from './large-fill';
 import { checkThreadReturn } from './thread-return';
@@ -2119,6 +2121,8 @@ try {
   await checkThreadBar(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
   await checkZoomTap(browser, base, first, check);
   await checkThreadSearch(browser, base, first, check);
+  await checkThreadPicker(browser, base, built.find((b) => b.card.id === 'ayvazovsky-korabl-v-lunnuyu-noch')!.pattern, check);
+  await checkPreviewReturn(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
   await checkLargeFill(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
   await checkThreadReturn(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
   await checkFirstFill(browser, base, check);

@@ -29,6 +29,7 @@ export async function checkFirstFill(browser: Browser, base: string, check: (ok:
     };
     await page.goto(base);
     await open();
+    await capture?.(page, 'start');
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 149, y: 107, id: 1 }] });
     for (let i = 1; i <= 15; i++) {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 149 + 61 * i / 15, y: 107, id: 1 }] });

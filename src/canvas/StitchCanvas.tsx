@@ -87,6 +87,10 @@ interface Props {
   opaque?: boolean;
   /** без кисти: только камера («Готово», повтор) */
   viewOnly?: boolean;
+  /** Неподвижный показ группы в окне, без обработчика жестов. */
+  fixed?: boolean;
+  /** Открыт выбор поверх канвы. Клавиши браузера не должны двигать рабочее поле. */
+  suspendKeys?: boolean;
   /** На рабочей канве карта открывается отдельно. В режиме «Тайна» её нет. */
   showMap?: boolean;
   /** тёмная тема: поле за краем узора уходит в тень, виньетка сильнее, мини-карта — цветами темы */
@@ -891,7 +895,7 @@ export function StitchCanvas(props: Props) {
       zoomAt(e.clientX - r.left, e.clientY - r.top, wheelFactor(e.deltaY, e.deltaMode, e.ctrlKey, vh));
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (props.suspendKeys || e.ctrlKey || e.metaKey || e.altKey) return;
       const step = 0.2;
       if (e.key === 'ArrowLeft') panBy(vw * step, 0);
       else if (e.key === 'ArrowRight') panBy(-vw * step, 0);
@@ -909,7 +913,7 @@ export function StitchCanvas(props: Props) {
       el.removeEventListener('wheel', onWheel);
       window.removeEventListener('keydown', onKey);
     };
-  }, [w, h, vw, vh, s, tx, ty, apiRef, onCamera]);
+  }, [w, h, vw, vh, s, tx, ty, apiRef, onCamera, props.suspendKeys]);
 
   // ---------- замер ----------
 
@@ -1103,6 +1107,7 @@ export function StitchCanvas(props: Props) {
       <Picture picture={picture} />
     </Canvas>
   );
+  if (props.fixed) return canvas;
   // в вебе — обёртка: колёсику нужен элемент страницы; на телефоне дерево видов прежнее
   return (
     <GestureDetector gesture={gesture}>
