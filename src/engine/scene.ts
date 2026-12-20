@@ -28,6 +28,8 @@ export const STAGE = {
   mat: 18,
   /** обод пялец */
   hoop: 12,
+  /** Узел на 14 dp над ободом, над ним петли и зазор до шапки. */
+  bowTop: 30,
   /** место над рамой под гвоздь и бечёвку */
   hang: 34,
   /** рама с работой — не больше этой доли сцены: вокруг неё стена или фон, а не край экрана */
@@ -57,10 +59,12 @@ export function stageLayout(spec: SceneSpec, areaW: number, areaH: number, maxCe
   const aw = areaW * STAGE.fill;
   const ah = areaH * STAGE.fill - hang;
   if (spec.hoop) {
-    const d = Math.max(1, Math.floor(Math.min(aw, ah) - 2 * STAGE.hoop));
+    // На короткой сцене оставляем место для банта и нижней тени.
+    const limit = areaH - STAGE.bowTop - margin;
+    const d = Math.max(1, Math.floor(Math.min(aw, ah, limit) - 2 * STAGE.hoop));
     const s = Math.min(maxCell, (d - 2 * margin) / Math.hypot(spec.w, spec.h));
     const fx = Math.round((areaW - d - 2 * STAGE.hoop) / 2);
-    const fy = Math.round((areaH - d - 2 * STAGE.hoop + hang) / 2);
+    const fy = Math.max(STAGE.bowTop, Math.round((areaH - d - 2 * STAGE.hoop + hang) / 2));
     const cloth = { x: fx + STAGE.hoop, y: fy + STAGE.hoop, w: d, h: d };
     return { s, cloth, mat: cloth, frame: { x: fx, y: fy, w: d + 2 * STAGE.hoop, h: d + 2 * STAGE.hoop }, ...(hang ? { nail: { x: fx + STAGE.hoop + d / 2, y: fy - hang * 0.7 } } : {}) };
   }
