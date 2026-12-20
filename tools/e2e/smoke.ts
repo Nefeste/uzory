@@ -2034,7 +2034,11 @@ try {
   await off.getByTestId('first-stitch').click();
   const one = await offStitch(first);
   check(one.t === 0 && one.after === one.before - 1, `без сети, с чистой установки: до первого стежка — два касания (осталось ${one.before} → ${one.after})`);
+  const beforeReturn = (await off.getByTestId('percent').innerText()).replace(/\s/g, ' ');
   await off.getByTestId('back').click();
+  const firstLabel = (await off.getByTestId('first-stitch').innerText()).replace(/\s/g, ' ');
+  check(beforeReturn === '<1 %' && firstLabel.endsWith(beforeReturn),
+    `первый стежок без сети, сразу на главную: ${beforeReturn} → ${firstLabel}`);
   await off.getByTestId('home-library').waitFor();
   const offNet = await off.getByTestId('home-net').count();
 

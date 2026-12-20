@@ -63,6 +63,13 @@ let indexQueue: Promise<void> = Promise.resolve();
  * дописывает её (экран подписи → «Готово»): `openWork` читает после них, а не прежнюю запись.
  */
 const saving = new Map<string, Promise<void>>();
+/** При возврате на главную последний штрих ещё может записываться.
+ * Внутри очереди записи остаётся обычное чтение без ожидания самой себя. */
+export async function loadSavedIndex(): Promise<WorkEntry[]> {
+  await Promise.all(saving.values());
+  return loadIndex();
+}
+
 function updateIndex(f: (list: WorkEntry[]) => WorkEntry[]): Promise<void> {
   indexQueue = indexQueue.then(async () => saveIndex(f(await loadIndex()))).catch((e) => logError('work', e, 'index'));
   return indexQueue;

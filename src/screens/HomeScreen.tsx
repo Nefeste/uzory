@@ -16,7 +16,7 @@ import { PHOTO_PICK } from '../state/photo';
 import { usePlayer } from '../state/player';
 import { useSettings } from '../state/settings';
 import { hideSplash } from '../state/splash';
-import { loadIndex, type WorkEntry, workStitched } from '../state/works';
+import { loadSavedIndex, type WorkEntry, workStitched } from '../state/works';
 import { Button, Card, Screen, Txt } from '../ui/components';
 import { SvetlitsaCard } from '../ui/SvetlitsaCard';
 import { APP_BUILD, APP_VERSION, INTERNAL } from '../version';
@@ -25,7 +25,7 @@ import { APP_BUILD, APP_VERSION, INTERNAL } from '../version';
 export const CHECKS = INTERNAL;
 
 const keyOf = (p: PackPicture) => `${p.id}@${p.v}`;
-const percentOf = (w: WorkEntry) => Math.floor((w.done * 100) / Math.max(1, w.total));
+const percentOf = (w: WorkEntry) => (w.done * 100) / Math.max(1, w.total);
 
 export function HomeScreen({ onStitch, onSettings, onLibrary, onWorks, onCalendar, onSheet, onBench, onScrollBench, onFile, onMine, onSvetlitsa, onPlusSample }: {
   onStitch: (pic: PackPicture, workId?: string) => void;
@@ -51,7 +51,7 @@ export function HomeScreen({ onStitch, onSettings, onLibrary, onWorks, onCalenda
   const netLine = net.line === 'update' ? T.home.netUpdate : net.line === 'space' ? T.home.netSpace : net.notice;
   const [works, setWorks] = useState<WorkEntry[] | null>(null);
   useEffect(() => {
-    void loadIndex().then(setWorks);
+    void loadSavedIndex().then(setWorks);
   }, []);
 
   const first = pictureById(FIRST_PICTURE);
