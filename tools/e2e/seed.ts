@@ -13,6 +13,7 @@ export interface Seed {
   strokes: Stroke[];
   at: { x: number; y: number };
   done: number;
+  mystery?: boolean;
   total: number;
   /** мс начала; без него — 42 минуты назад */
   started?: number;
@@ -79,6 +80,7 @@ export async function seedWorks(page: Page, list: Seed[], local: Record<string, 
     const opened = s.finished ?? started + 40 * 60_000;
     return {
       id: s.id, pattern: s.key, started, ...(s.finished ? { finished: s.finished } : {}), done: s.done, total: s.total, opened, at: s.at,
+      ...(s.mystery ? { mystery: true } : {}),
       ...(s.minutes !== undefined ? { minutes: s.minutes } : {}),
       ...(s.canvas ? { canvas: s.canvas } : {}),
     };

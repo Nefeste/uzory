@@ -110,3 +110,13 @@ test('после отказа на 32 новый стежок оставит 31 
   expect(ru.stitch.group(32, fillWillAsk(32))).toContain('без вопроса');
   expect(ru.stitch.group(33, fillWillAsk(33))).toContain('спросим');
 });
+
+test('на большой схеме незаметную в процентах группу видно в стежках', () => {
+  const text = (done: number, more: number) =>
+    ru.stitch.fillAmount(more, fillPreview(180900, done, more)!, done, 180900).replace(/\s/g, ' ');
+  expect(text(32, 47)).toContain('79 из 180 900');
+  expect(text(79, 33)).toContain('112 из 180 900');
+  expect(text(1860, 47)).toContain('1907 из 180 900');
+  expect(text(1800, 32)).toContain('1 %');
+  expect(ru.stitch.fillAmount(64, 43, 4, 157)).toEqual(ru.stitch.fillAmount(64, 43));
+});

@@ -30,16 +30,16 @@ export async function checkFirstFill(browser: Browser, base: string, check: (ok:
     await page.goto(base);
     await open();
     await capture?.(page, 'start');
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 149, y: 107, id: 1 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 160, y: 186, id: 1 }] });
     for (let i = 1; i <= 15; i++) {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 149 + 61 * i / 15, y: 107, id: 1 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 160 + 40 * i / 15, y: 186, id: 1 }] });
       await wait(21);
     }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await wait(850);
     const row = await left();
     await capture?.(page, 'row');
-    await double(124, 135);
+    await double(144, 204);
     await capture?.(page, 'choice');
     const prompt = (await id('dialog').innerText({ timeout: 5000 })).replace(/\s+/g, ' ');
     await id('dialog-decline').tap();
@@ -48,7 +48,7 @@ export async function checkFirstFill(browser: Browser, base: string, check: (ok:
     await capture?.(page, 'manual');
     check(row === 70 && prompt.includes('64 клетки') && prompt.includes('43 %') && manual === 69 && await percent() === 2,
       `первый контур, вручную — ${row} → ${manual}, ${prompt}`);
-    await double(124, 135);
+    await double(144, 204);
     const repeated = (await id('dialog').innerText({ timeout: 5000 })).replace(/\s+/g, ' ');
     await id('dialog-accept').tap();
     await wait(900);
@@ -68,7 +68,7 @@ export async function checkFirstFill(browser: Browser, base: string, check: (ok:
       `контур и крест после перезагрузки без каталога — ${await percent()} %, осталось ${saved}, ошибок ${errors.length}`);
 
     // После углового креста воспроизводим положение P11 перед вторым контуром.
-    await double(348, 134);
+    await double(306, 204);
     await wait(650);
     check(!await id('dialog').count() && await left() === 59 && await percent() === 49,
       'зелёный уголок без вопроса — 49 %, осталось ' + await left());
@@ -77,7 +77,7 @@ export async function checkFirstFill(browser: Browser, base: string, check: (ok:
     await capture?.(page, 'green');
     check(await left() === 59 && await percent() === 49, 'уголок после перезагрузки — осталось ' + await left());
     const question = async () => (await id('dialog').innerText({ timeout: 6000 })).replace(/\s+/g, ' ');
-    await double(179, 161);
+    await double(180, 222);
     const green = await question();
     await capture?.(page, 'offer');
     await id('dialog-decline').tap();
@@ -92,7 +92,7 @@ export async function checkFirstFill(browser: Browser, base: string, check: (ok:
     await id('thread-2').tap();
     await wait(550);
     check(await left() === 58 && !await id('dialog').count(), 'зелёная нить после возврата — осталось ' + await left());
-    await double(179, 161);
+    await double(180, 222);
     const again = await question();
     await id('dialog-accept').tap();
     await wait(900);

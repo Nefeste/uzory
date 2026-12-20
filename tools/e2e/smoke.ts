@@ -41,6 +41,7 @@ import { checkLargeFill } from './large-fill';
 import { checkThreadReturn } from './thread-return';
 import { checkFirstFill } from './first-fill';
 import { checkFillHint } from './fill-hint';
+import { checkMysteryChoice } from './mystery-choice';
 import { checkPinch } from './pinch';
 import { checkCorners } from './corners';
 import { checkResumeView } from './resume-view';
@@ -2128,7 +2129,8 @@ try {
   await checkThreadReturn(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
   await checkFirstFill(browser, base, check);
   await checkFillHint(browser, base, check);
-  await checkPinch(browser, base, check);
+  await checkMysteryChoice(browser, base, built.find((b) => b.card.id === 'pg-vodyanye-lilii')!.pattern, check);
+  await checkPinch(browser, base, first, check);
   await checkCorners(browser, base, check, doubleTap);
   await checkResumeView(browser, base, check);
 

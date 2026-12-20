@@ -293,8 +293,14 @@ export const ru = {
     boundary: 'Осталось 32 клетки в группе. Заливка с новой клетки пройдёт без вопроса.',
     group: (n: number, ask: boolean) =>
       `В группе ${n} ${pluralRu(n, 'клетка', 'клетки', 'клеток')}. ${ask ? 'Перед заливкой спросим.' : 'Заливка сразу, без вопроса.'}`,
-    fillAmount: (n: number, percent: number) =>
-      `Ещё ${big(n)} ${pluralRu(n, 'клетка', 'клетки', 'клеток')} — и будет готово ${percent === 0 ? 'меньше 1' : percent} % работы.`,
+    fillAmount: (n: number, percent: number, done = 0, total = 0) => {
+      const extra = `Ещё ${big(n)} ${pluralRu(n, 'клетка', 'клетки', 'клеток')}`;
+      const pct = `${percent === 0 ? 'меньше 1' : percent} %`;
+      if (total > 0 && Math.floor(done * 100 / total) === percent) {
+        return `${extra}. Будет ${big(done + n)} из ${big(total)} стежков (${pct}).`;
+      }
+      return `${extra} — и будет готово ${pct} работы.`;
+    },
     fillAll: 'Вышить сразу',
     showGroup: 'Показать группу',
     future: 'Красным отмечены будущие стежки.',

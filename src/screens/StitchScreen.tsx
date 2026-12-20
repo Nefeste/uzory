@@ -21,6 +21,7 @@ import type { Pattern } from '../engine/pattern';
 import { fillPreview, fillRegion, fillWillAsk, firstThreadPosition, wholeThreadFill, nearestGroup, nextThread, separateCorners } from '../engine/regions';
 import { openingThread, threadFocus } from '../engine/threadFocus';
 import { T } from '../i18n';
+import { threadLabel } from '../i18n/threadLabel';
 import { hasMusic, musicEnabled, musicEnter, musicLeave, musicNext, musicStart, musicStitch } from '../state/music';
 import { usePlayer } from '../state/player';
 import { type StitchStyle, useLessMotion, useSettings } from '../state/settings';
@@ -284,7 +285,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
 
   const onForeign = (cell: number) => {
     const t = pattern.cells[cell];
-    setLine({ text: T.stitch.foreign(t + 1, pattern.threads[t].name), pick: t });
+    setLine({ text: T.stitch.foreign(t + 1, threadLabel(pattern.threads[t])), pick: t });
   };
 
   // пипетка — короткая вибрация, без шороха стежка: стежка нет (docs/specs/2026-09-canvas.md; Б12)
@@ -417,7 +418,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
               bigNumbers={settings.bigNumbers} fill={settings.fill} font={font}
               width={size.w} height={size.h} apiRef={api} dark={theme.dark} mystery={mystery} showMap={showMap}
               suspendKeys={!!pendingFill || pickerOpen}
-              initial={openCamera(pattern.w, pattern.h, size.w, size.h, settings.bigNumbers, session.at)}
+              initial={openCamera(pattern.w, pattern.h, size.w, size.h, settings.bigNumbers, session.at, pic?.id === 'first-picture')}
               onStroke={onStroke} onForeign={onForeign} onPick={onPick} onFill={onFill} onTick={tick}
               onNumbers={setNumbers}
               onCamera={() => { setOutside(null); setLine(null); act('camera'); setMove((n) => n + 1); }}
@@ -481,12 +482,12 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
       </View>
       <Dialog onClose={declineFill} notice={pendingFill ? {
         title: T.stitch.fillTitle,
-        text: T.stitch.fillAmount(pendingFill.cells.length, pendingFill.percent),
+        text: T.stitch.fillAmount(pendingFill.cells.length, pendingFill.percent, pendingFill.done, session?.state.total),
         choice: {
           accept: T.stitch.fillAll, decline: T.stitch.fillByHand, onAccept: acceptFill,
           preview: font && session ? {
             label: T.stitch.showGroup,
-            title: T.stitch.threadName(pendingFill.thread + 1, pattern.threads[pendingFill.thread].name),
+            title: T.stitch.threadName(pendingFill.thread + 1, threadLabel(pattern.threads[pendingFill.thread])),
             caption: T.stitch.future,
             content: <FillPreview pattern={pattern} stitched={session.state.stitched} group={pendingFill.cells} mystery={mystery} font={font} />,
           } : undefined,
@@ -517,7 +518,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
         {session ? (
           <ThreadBar threads={pattern.threads} left={session.state.left} selected={selected} stay={justDone}
             onSelect={(t) => { pickThread(t); setLine(null); }}
-            onLong={(t) => setLine({ text: T.stitch.threadName(t + 1, pattern.threads[t].name) })} />
+            onLong={(t) => setLine({ text: T.stitch.threadName(t + 1, threadLabel(pattern.threads[t])) })} />
         ) : null}
         {sideHint && !finishing ? (
           <View pointerEvents="none" style={[styles.sideHint, { left: beside }]} testID={hintID}>

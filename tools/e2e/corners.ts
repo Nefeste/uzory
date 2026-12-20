@@ -25,11 +25,11 @@ export async function checkCorners(browser: Browser, base: string, check: (ok: b
       await doubleTap(page, x + dx, y + dy);
       await wait();
     };
-    await twice(0, -9 * 28);
+    await twice(0, -9 * 18);
     await id('dialog-accept').tap();
     await wait();
     await twice(0, 0);
-    await twice(0, -6 * 28);
+    await twice(0, -6 * 18);
     await id('dialog-accept').tap();
     await wait();
     await id('where').tap();

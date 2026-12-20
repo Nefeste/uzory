@@ -1,5 +1,7 @@
 import type { Browser, Page } from 'playwright';
 import sharp from 'sharp';
+import type { Pattern } from '../../src/engine/pattern';
+import { seed, seedWork } from './seed';
 
 /** На первой схеме один красный крестик. Берём центр его пикселей, а не координаты камеры из кода. */
 async function mark(page: Page) {
@@ -16,7 +18,7 @@ async function mark(page: Page) {
 }
 
 /** Симметричный щипок не должен одновременно двигать канву правой кнопкой мыши. */
-export async function checkPinch(browser: Browser, base: string, check: (ok: boolean, what: string) => void,
+export async function checkPinch(browser: Browser, base: string, first: Pattern, check: (ok: boolean, what: string) => void,
   capture?: (page: Page, name: string) => Promise<void>) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
   try {
@@ -25,6 +27,9 @@ export async function checkPinch(browser: Browser, base: string, check: (ok: boo
     const cdp = await ctx.newCDPSession(page);
     const id = (key: string) => page.getByTestId(key);
     await page.goto(base);
+    // Сохраняем условия воспроизведения даже когда новая работа открывается целиком.
+    const at = { x: first.w / 2, y: first.h / 2, scale: 28, big: false };
+    await seedWork(page, seed('w-anchor', first, [], at), {});
     await id('first-stitch').tap();
     await id('thread-1').waitFor();
     await page.waitForTimeout(1500);

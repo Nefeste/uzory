@@ -8,6 +8,7 @@ import { digitOn } from '../engine/color';
 import { hex, type Thread } from '../engine/pattern';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { T } from '../i18n';
+import { threadLabel } from '../i18n/threadLabel';
 import { Button, FONT_MAX, Txt } from '../ui/components';
 import { FONTS } from '../ui/theme';
 import { useSettings } from '../state/settings';
@@ -66,7 +67,7 @@ function Spool({ thread, index, active, count, onSelect, onLong, testID, disable
   return (
     <Pressable onPress={() => onSelect(index)} onLongPress={onLong ? () => onLong(index) : undefined}
       disabled={disabled} style={styles.item} accessibilityRole="button" accessibilityState={{ selected: active, disabled }}
-      accessibilityLabel={T.stitch.spool(index + 1, thread.name, count)} testID={testID}>
+      accessibilityLabel={T.stitch.spool(index + 1, threadLabel(thread), count)} testID={testID}>
       <View style={[styles.ring, { borderColor: active ? theme.text : 'transparent' }]}>
         <View style={[styles.dot, { backgroundColor: hex(thread.rgb), borderColor: theme.border }]}>
           <Text maxFontSizeMultiplier={FONT_MAX} style={[styles.num, { color: hex(digitOn(thread.rgb)) }]}>{count ? index + 1 : '✓'}</Text>
@@ -105,7 +106,7 @@ export function AllThreads({ threads, left, selected, open, setOpen, onSelect, a
                 <Txt title style={styles.title}>{T.stitch.threadList}</Txt>
                 <Button small kind="ghost" label={T.stitch.close} onPress={close} testID="threads-close" />
               </View>
-              <Txt style={styles.description}>{T.stitch.current(selected + 1, active.name)}</Txt>
+              <Txt style={styles.description}>{T.stitch.current(selected + 1, threadLabel(active))}</Txt>
               <ScrollView contentContainerStyle={styles.grid}>
                 {threads.map((thread, i) => (
                   <Spool key={i} thread={thread} index={i} active={i === selected} count={left[i]}
