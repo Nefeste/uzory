@@ -1,7 +1,7 @@
 // Кисть и камера (docs/06-testing.md, «Канва»): обход сетки против перебора, пределы камеры,
 // размер номера на клетке.
 import { describe, expect, test } from 'bun:test';
-import { canvasPosition, inMap, mapRect, showDetail, clampScale, clampX, fitScale, MAX_DP, NUMBERS_DP, OPEN_BIG_DP, openCamera, wheelFactor, zoomAround } from '../../src/canvas/camera';
+import { canvasPosition, inMap, mapRect, showDetail, clampScale, clampX, fittedCamera, fitScale, MAX_DP, NUMBERS_DP, OPEN_BIG_DP, openCamera, wheelFactor, zoomAround } from '../../src/canvas/camera';
 import { DIGIT_FONT_SIZE, GLYPH_H } from '../../src/canvas/glyphs';
 import { SKSL } from '../../src/canvas/shader';
 import { traverse } from '../../src/canvas/traverse';
@@ -147,4 +147,14 @@ test('продолжение у края, смена масштаба в нас�
   expect(openCamera(80, 80, 360, 560, false, { x: 2.5, y: 2 }).s).toBe(28);
   expect(openCamera(19, 19, 430, 760, false, { ...at, scale: 2 }).s).toBe(fitScale(19, 19, 430, 760));
   expect(openCamera(80, 80, 360, 560, false, { ...at, x: NaN })).toEqual(openCamera(80, 80, 360, 560, false));
+});
+
+test('отпускание на общем плане показывает все углы, крупный план не сбрасывается', () => {
+  const s = fitScale(19, 19, 360, 480);
+  const fit = fittedCamera(s, 19, 19, 360, 480);
+  expect(fit?.tx).toBeCloseTo(12);
+  expect(fit?.ty).toBeCloseTo(72);
+  expect(fittedCamera(s + 1, 19, 19, 360, 480)).toBeNull();
+  expect(fittedCamera(1, 720, 19, 360, 480)).toBeNull();
+  expect(fittedCamera(1, 19, 500, 360, 480)).toBeNull();
 });

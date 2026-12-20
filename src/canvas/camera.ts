@@ -148,3 +148,11 @@ export function openCamera(w: number, h: number, vw: number, vh: number, big: bo
   const c = pos ?? { x: w / 2, y: h / 2 };
   return { s, tx: clampX(vw / 2 - c.x * s, s, w, vw), ty: clampY(vh / 2 - c.y * s, s, h, vh) };
 }
+
+/** Отпускание двух пальцев на общем плане. Огромное полотно должно остаться подвижным. */
+export function fittedCamera(s: number, w: number, h: number, vw: number, vh: number): Camera | null {
+  'worklet';
+  const fit = fitScale(w, h, vw, vh);
+  if (Math.abs(s - fit) > 0.0001 || w * fit > vw || h * fit > vh) return null;
+  return centerOn(w / 2, h / 2, fit, vw, vh);
+}

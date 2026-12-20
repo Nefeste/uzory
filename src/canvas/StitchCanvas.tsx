@@ -18,7 +18,7 @@ import {
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import type { Pattern } from '../engine/pattern';
 import {
-  type Camera, showDetail, clampScale, clampX, clampY, fitScale, inMap, MAP_FRAME, MAP_PAD, mapJump, type MapRect, mapRect, MAX_DP, NUMBERS_DP,
+  type Camera, showDetail, clampScale, clampX, clampY, fittedCamera, fitScale, inMap, MAP_FRAME, MAP_PAD, mapJump, type MapRect, mapRect, MAX_DP, NUMBERS_DP,
   OPEN_BIG_DP, OPEN_DP, viewFit, wheelFactor, zoomAround,
 } from './camera';
 import { DARK, LIGHT } from '../ui/theme';
@@ -759,6 +759,17 @@ export function StitchCanvas(props: Props) {
 
   // Жесты двух пальцев на Android «начинаются» и с одним пальцем: второй палец — только
   // когда указателей правда два, иначе они снимали бы каждый штрих кисти.
+  // Оба жеста могут завершиться последними. Не запускать бросок уже вписанной канвы.
+  const finishOverview = () => {
+    'worklet';
+    const c = fittedCamera(s.get(), w, h, vw, vh);
+    if (!c) return false;
+    s.set(c.s);
+    tx.set(c.tx);
+    ty.set(c.ty);
+    if (onCamera) scheduleOnRN(onCamera, c);
+    return true;
+  };
   const pinch = Gesture.Pinch()
     .onBegin((e) => {
       'worklet';
@@ -780,7 +791,7 @@ export function StitchCanvas(props: Props) {
     })
     .onEnd(() => {
       'worklet';
-      if (onCamera) scheduleOnRN(onCamera, { s: s.get(), tx: tx.get(), ty: ty.get() });
+      if (!finishOverview() && onCamera) scheduleOnRN(onCamera, { s: s.get(), tx: tx.get(), ty: ty.get() });
     });
 
   const twoPan = Gesture.Pan()
@@ -802,6 +813,7 @@ export function StitchCanvas(props: Props) {
     })
     .onEnd((e) => {
       'worklet';
+      if (finishOverview()) return;
       // канва катится по инерции и останавливается сама, как при сдвиге одним пальцем издалека (5.1)
       const k = s.get();
       tx.set(withDecay({ velocity: e.velocityX, clamp: [vw / 2 - w * k, vw / 2], reduceMotion: FLING }));
