@@ -5,6 +5,11 @@ export async function checkResumeView(browser: Browser, base: string, check: (ok
   const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
   try {
     await ctx.route('**/uzory/v1/**', (r) => r.abort('internetdisconnected'));
+    // Сравниваем канву и карту до пикселя. Скруглённый край совета браузер
+    // сглаживает по-разному. Сам совет проверяет zoom-tap.ts.
+    await ctx.addInitScript(() => {
+      localStorage.setItem('uzory.settings.v1', JSON.stringify({ hints: false }));
+    });
     const page = await ctx.newPage();
     const id = (name: string) => page.getByTestId(name);
     const open = async () => {
