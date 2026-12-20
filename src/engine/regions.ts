@@ -72,7 +72,21 @@ export function nearestGroup(p: Pattern, stitched: Uint8Array, thread: number, x
     const d = (g.cx - x) ** 2 + (g.cy - y) ** 2;
     if (d < bestD) { bestD = d; best = g; }
   }
-  return best;
+  if (!best) return null;
+  // В кольце или дуге среднее может попасть на фон либо на чужую нить.
+  // Выбираем по центру, но останавливаемся над реальной клеткой победившей группы.
+  let distance = Infinity;
+  let target = best.cells[0];
+  for (const cell of best.cells) {
+    const dx = cell % p.w + 0.5 - best.cx;
+    const dy = Math.floor(cell / p.w) + 0.5 - best.cy;
+    const d = dx * dx + dy * dy;
+    if (d < distance) {
+      distance = d;
+      target = cell;
+    }
+  }
+  return { ...best, cx: target % p.w + 0.5, cy: Math.floor(target / p.w) + 0.5 };
 }
 
 /** Следующая нить с оставшимися клетками после `thread` по кругу; все закончены — -1. */

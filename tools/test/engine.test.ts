@@ -159,6 +159,20 @@ describe('«Где ещё?»', () => {
     expect(s.finished).toBe(true);
   });
 
+  test('поиск в кольце ставит в центр доступную клетку, даже после первого стежка', () => {
+    const p = grid(['000', '010', '000']);
+    const st = new Uint8Array(9);
+    for (let left = 8; left > 0; left--) {
+      const g = nearestGroup(p, st, 0, 1.5, 1.5)!;
+      const i = Math.floor(g.cy) * p.w + Math.floor(g.cx);
+      expect(g.cells).toContain(i);
+      expect(st[i]).toBe(0);
+      expect(p.cells[i]).toBe(0);
+      st[i] = 1;
+    }
+    expect(nearestGroup(p, st, 0, 1, 1)).toBeNull();
+  });
+
   test('ближайшая группа — по расстоянию до её центра', () => {
     const p = grid([
       '0111111110',
