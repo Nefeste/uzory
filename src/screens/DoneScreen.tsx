@@ -24,7 +24,7 @@ import { CANVAS, type Pattern } from '../engine/pattern';
 import { offerOnDone } from '../engine/plus';
 import { stageLayout } from '../engine/scene';
 import { signCells, signDone, withSign } from '../engine/signature';
-import { replayMs, stitchOrder } from '../engine/work';
+import { replayPosition } from '../engine/work';
 import { T } from '../i18n';
 import { sceneImage } from '../render/scene';
 import { shareImage } from '../render/share';
@@ -54,31 +54,32 @@ const ROW_MIN_DP = 390;
 // Длинная подпись в половине ряда на 412 dp обрезалась до «Повесить на ст…».
 const HANG_FULL_DP = 480;
 
-/** «Как вышивалось»: все стежки по порядку за replayMs — по кадрам, пачками; счётчик — не чаще 10 раз в секунду. */
-function playStitches(api: { current: CanvasApi | null }, cells: number[], onEnd: () => void, onCount: (k: number) => void): ReturnType<typeof setInterval> {
+// Счётчик следует за отправленной на канву порцией. Новую начинаем только в следующем кадре.
+function playStitches(api: { current: CanvasApi | null }, cells: number[], onEnd: () => void, onCount: (k: number) => void) {
   api.current?.clear();
-  const total = replayMs(cells.length);
-  const t0 = Date.now();
+  let first: number | undefined;
   let shown = 0;
   let counted = 0;
   onCount(0);
-  const timer = setInterval(() => {
-    const now = Date.now();
-    const k = Math.min(cells.length, Math.floor((cells.length * (now - t0)) / total));
-    if (k > shown) {
-      api.current?.stitch(cells.slice(shown, k));
-      shown = k;
-    }
-    if (now - counted >= 100 || k >= cells.length) {
-      counted = now;
-      onCount(k);
-    }
-    if (k >= cells.length) {
-      clearInterval(timer);
+  const frame = (now: number) => {
+    first ??= now;
+    if (shown === cells.length) {
       onEnd();
+      return;
     }
-  }, 16);
-  return timer;
+    if (now - counted >= 100) {
+      counted = now;
+      onCount(shown);
+    }
+    const next = replayPosition(cells.length, now - first);
+    if (next > shown && api.current) {
+      api.current.stitch(cells.slice(shown, next));
+      shown = next;
+    }
+    request = requestAnimationFrame(frame);
+  };
+  let request = requestAnimationFrame(frame);
+  return () => cancelAnimationFrame(request);
 }
 
 export function DoneScreen({ pattern, title, caption, workId, pic, gift, onNext, onHang, onBack, onAgain, onSettings, onPlus, onLooks, onSign }: {
@@ -134,7 +135,7 @@ export function DoneScreen({ pattern, title, caption, workId, pic, gift, onNext,
   const [sharing, setSharing] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const api = useRef<CanvasApi | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timer = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -147,7 +148,7 @@ export function DoneScreen({ pattern, title, caption, workId, pic, gift, onNext,
   }, [pattern, workId]);
 
   useEffect(() => () => {
-    if (timer.current) clearInterval(timer.current);
+    timer.current?.();
   }, []);
 
   // только что вышитая — «Дальше» есть: звук «готово» и вибрация, когда работа встаёт в рамку
@@ -187,22 +188,30 @@ export function DoneScreen({ pattern, title, caption, workId, pic, gift, onNext,
     return st;
   }, [session, shown, pattern]);
   const signed = !!sign && signDone(pattern, sign);
-  const order = session ? [...stitchOrder(session.strokes), ...signCells(pattern, sign).map((cell) => ({ thread: sign!.thread, cell }))] : [];
+  // Не пересобирать сотни тысяч объектов при каждом обновлении полосы.
+  const order = useMemo(() => {
+    const cells: number[] = [];
+    if (session) {
+      for (const stroke of session.strokes) for (const cell of stroke.cells) cells.push(cell);
+      for (const cell of signCells(pattern, sign)) cells.push(cell);
+    }
+    return cells;
+  }, [pattern, session, sign]);
 
   const replay = () => {
     if (!api.current || !order.length) return;
-    if (timer.current) clearInterval(timer.current);
+    timer.current?.();
     setPlaying(true);
-    timer.current = playStitches(api, order.map((o) => o.cell), () => {
+    timer.current = playStitches(api, order, () => {
       timer.current = null;
       setPlaying(false);
     }, setCount);
   };
 
   const skip = () => {
-    if (timer.current) clearInterval(timer.current);
+    timer.current?.();
     timer.current = null;
-    api.current?.stitch(order.map((o) => o.cell));
+    api.current?.stitch(order);
     setPlaying(false);
   };
 
