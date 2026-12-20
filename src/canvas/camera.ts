@@ -3,10 +3,10 @@
 
 /** С этого размера клетки видны номера и работает кисть. */
 export const NUMBERS_DP = 18;
-/** В рамке нет мелких номеров. Отличить стежок от плитки можно уже на 12 физических пикселях. */
+/** В рамке нет мелких номеров. Фактура нужна и на небольшом экране без повышенной плотности. */
 export function showDetail(s: number, dpr: number, framed: boolean): boolean {
   'worklet';
-  return s >= NUMBERS_DP || (framed && s * dpr >= 12);
+  return s >= NUMBERS_DP || (framed && s * dpr >= 7);
 }
 /** Масштаб открытия; «Крупные номера» — крупнее. */
 export const OPEN_DP = 28;

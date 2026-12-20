@@ -129,7 +129,11 @@ test('закрытая карта пропускает касания, откр�
 test('готовая вышивка сохраняет фактуру без изменения масштаба номеров', () => {
   expect(showDetail(14, 1, true)).toBe(true);
   expect(showDetail(6, 2, true)).toBe(true);
-  expect(showDetail(5, 2, true)).toBe(false);
+  expect(showDetail(5, 2, true)).toBe(true);
+  expect(showDetail(144 / 19, 1, true)).toBe(true);
+  expect(showDetail(3.5, 2, true)).toBe(true);
+  expect(showDetail(6.99, 1, true)).toBe(false);
+  expect(showDetail(7, 1, false)).toBe(false);
   expect(showDetail(14, 3, false)).toBe(false);
   expect(showDetail(NUMBERS_DP, 1, false)).toBe(true);
 });
