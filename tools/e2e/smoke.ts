@@ -39,6 +39,7 @@ import { checkLargeFill } from './large-fill';
 import { checkThreadReturn } from './thread-return';
 import { checkFirstFill } from './first-fill';
 import { checkFillHint } from './fill-hint';
+import { checkCorners } from './corners';
 import { checkResumeView } from './resume-view';
 import { type MediaEvent, musicRise, riseInTime } from './music-rise';
 import { E2E_SECRET, e2ePack } from './net';
@@ -578,6 +579,7 @@ try {
   await page.waitForTimeout(400);
   const pipetted = Number((await page.getByTestId('where').innerText()).match(/(\d+)\s*$/)?.[1]);
   check(pipetted === own2 || pipetted === own2 - 1, `пипетка: долгое касание выбрало нить клетки — «Где ещё?» ${pipetted} из ${own2}`);
+  check(!await page.getByTestId('pick').count(), 'после пипетки не предлагают повторно выбрать активную нить');
 
   // заливка: двойное касание по клетке выбранной нити — вся её связная область. Первое
   // касание уже вышивает клетку; второе — через 80 мс, пока штрих ещё ждёт второго пальца
@@ -2051,9 +2053,10 @@ try {
   await resumeFirst.click();
   await off.getByTestId('thread-1').waitFor({ timeout: 30_000 });
   const savedLeft = await offLeft();
-  const fillTip = off.getByTestId('hint-fill');
-  await fillTip.waitFor({ timeout: 5000 });
-  check((await fillTip.innerText()).includes('Один щелчок'), 'после одиночного стежка и возврата виден совет о заливке для мыши');
+  const brushTip = off.getByTestId('hint-brush');
+  await brushTip.waitFor({ timeout: 5000 });
+  check((await brushTip.innerText()).includes('Проведите мышью') && !await off.getByTestId('hint-fill').count(),
+    'после одного стежка и перезапуска сначала предлагается провести ряд мышью');
   const sewn = await cellPoint(off, first, one.cell);
   await off.mouse.click(sewn.x, sewn.y);
   const sameLeft = await offLeft();
@@ -2120,6 +2123,7 @@ try {
   await checkThreadReturn(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
   await checkFirstFill(browser, base, check);
   await checkFillHint(browser, base, check);
+  await checkCorners(browser, base, check, doubleTap);
   await checkResumeView(browser, base, check);
 
   // пальцы (docs/specs/2026-09-canvas.md, «Жесты», критерий 2) — касания через CDP: касание клетки
@@ -2570,6 +2574,7 @@ try {
   // «Тайна» (issue 117, А): в библиотеке — размер, и канва открывается без названия картинки; пока «тайна»
   // не закончена, в библиотеке — «Продолжить тайну», на главной — «Тайна» вместо названия
   await page.getByTestId('home-library').click();
+  check((await page.getByTestId('mystery-L').innerText()).includes('4901'), 'до выбора большой тайны видна граница стежков');
   await page.getByTestId('mystery-S').click({ timeout: 10_000 });
   await page.getByTestId('canvas').waitFor({ timeout: 15_000 });
   await page.waitForTimeout(800);

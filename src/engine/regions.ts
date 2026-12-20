@@ -134,3 +134,16 @@ export function wholeThreadFill(p: Pattern, stitched: Uint8Array, thread: number
 export function fillWillAsk(group: number): boolean {
   return fillPreview(group, 1, group - 1) !== null;
 }
+
+/** Учебный ромб. Вышиты все клетки контура, остались детали в разных углах. */
+export function separateCorners(p: Pattern, stitched: Uint8Array, thread: number): boolean {
+  let corners = 0;
+  for (let i = 0; i < p.cells.length; i++) {
+    if (p.cells[i] !== thread || stitched[i]) continue;
+    const x = i % p.w;
+    const y = Math.floor(i / p.w);
+    if (Math.min(x, p.w - 1 - x) >= 4 || Math.min(y, p.h - 1 - y) >= 4) return false;
+    corners |= 1 << ((x < p.w / 2 ? 0 : 1) + (y < p.h / 2 ? 0 : 2));
+  }
+  return (corners & (corners - 1)) !== 0;
+}

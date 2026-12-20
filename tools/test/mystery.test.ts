@@ -4,7 +4,8 @@ import { describe, expect, test } from 'bun:test';
 import type { Access } from '../../src/engine/access';
 import type { Picture } from '../../src/engine/library';
 import { mysteryPool, pickMystery } from '../../src/engine/mystery';
-import type { SizeClass } from '../../src/engine/pattern';
+import { type Pattern, type SizeClass, sizeClass } from '../../src/engine/pattern';
+import { ru } from '../../src/i18n/ru';
 
 const pic = (id: string, size: SizeClass, extra: Partial<Picture> = {}): Picture =>
   ({ id, v: 1, title: id, collection: 'ornaments', order: 9, size, source: { url: '', basis: '' }, added: '2026-10-01', ...extra }) as Picture;
@@ -36,4 +37,14 @@ describe('«Тайна»', () => {
     expect(pickMystery(pool, () => 0.999)?.id).toBe('plus-s');
     expect(pickMystery([], () => 0.5)).toBeNull();
   });
+});
+
+test('объём на кнопках соответствует границам реальных размеров', () => {
+  const size = (n: number) => sizeClass({ cells: new Uint8Array(n) } as Pattern);
+  const labels = ru.mystery.sizes;
+  expect([1600, 1601, 4900, 4901, 14401].map(size)).toEqual(['S', 'M', 'M', 'L', 'XL']);
+  expect(labels.S).toContain('1600');
+  expect(labels.M).toContain('1601–4900');
+  expect(labels.L).toContain('4901');
+  for (const label of Object.values(labels)) expect(label.split('\n')).toHaveLength(2);
 });

@@ -8,6 +8,8 @@ export const HINTS: readonly HintId[] = ['start', 'fill', 'brush', 'zoom', 'wher
 
 /** Стежков касаниями до подсказки про кисть. */
 export const HINT_TAPS = 5;
+/** К знакомству с заливкой уже видна часть узора, в том числе после перезапуска. */
+export const HINT_FILL_PERCENT = 10;
 /** Процент вышитого, с которого — подсказка про два пальца. */
 export const HINT_HALF = 50;
 /** Меньше стольких клеток выбранной нити — подсказка про «Где ещё?». */
@@ -35,8 +37,11 @@ export function currentHint(s: HintState): HintId | null {
   if (open('start')) return 'start';
   if (open('where') && s.left > 0 && s.left < HINT_WHERE_LEFT) return 'where';
   if (open('zoom') && s.percent >= HINT_HALF) return 'zoom';
+  if (s.teachFill && s.left > 1 && open('fill')) {
+    if (s.percent >= HINT_FILL_PERCENT) return 'fill';
+    if (open('brush')) return 'brush';
+  }
   if (open('brush') && s.taps >= HINT_TAPS) return 'brush';
-  if (s.teachFill && s.left > 1 && open('fill')) return 'fill';
   return null;
 }
 
@@ -65,7 +70,8 @@ export function hintsAfter(done: readonly HintId[], a: HintAction): HintId[] {
  * без смены (нить закончилась) — не сделана: придёт время — покажется снова.
  */
 export function hintsPassed(done: readonly HintId[], from: HintId | null, to: HintId | null): HintId[] {
-  if (!from || !to || from === to || done.includes(from)) return [...done];
+  // Первое касание двойного жеста может на миг показать кисть. Её подтверждает только реальный штрих.
+  if (!from || from === 'brush' || !to || from === to || done.includes(from)) return [...done];
   const out = new Set([...done, from]);
   return HINTS.filter((h) => out.has(h));
 }

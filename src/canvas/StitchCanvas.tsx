@@ -38,7 +38,7 @@ export interface CanvasApi {
   /** начать заново: всё невышито (повтор «Как вышивалось») */
   clear(): void;
   /** «Где ещё?»: камера к группе за 400 мс, клетки пульсируют 1,5 с; вернёт, где встанет камера */
-  flyTo(g: { cx: number; cy: number; x0: number; y0: number; x1: number; y1: number }): Camera;
+  flyTo(g: { cx: number; cy: number; x0: number; y0: number; x1: number; y1: number }, view?: Camera): Camera;
   /** где камера сейчас */
   camera(): Camera;
   /** весь узор на экране */
@@ -1063,11 +1063,11 @@ export function StitchCanvas(props: Props) {
           refresh();
         });
       },
-      flyTo(g) {
+      flyTo(g, view) {
         const k0 = s.get();
-        const k = k0 >= NUMBERS_DP ? k0 : props.bigNumbers ? OPEN_BIG_DP : OPEN_DP;
-        const x = clampX(vw / 2 - g.cx * k, k, w, vw);
-        const y = clampY(vh / 2 - g.cy * k, k, h, vh);
+        const k = view?.s ?? (k0 >= NUMBERS_DP ? k0 : props.bigNumbers ? OPEN_BIG_DP : OPEN_DP);
+        const x = view?.tx ?? clampX(vw / 2 - g.cx * k, k, w, vw);
+        const y = view?.ty ?? clampY(vh / 2 - g.cy * k, k, h, vh);
         s.set(withTiming(k, { duration: 400 }));
         tx.set(withTiming(x, { duration: 400 }));
         ty.set(withTiming(y, { duration: 400 }));

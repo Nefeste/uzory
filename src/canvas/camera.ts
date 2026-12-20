@@ -165,3 +165,16 @@ export function openCamera(w: number, h: number, vw: number, vh: number, big: bo
   const c = pos ?? { x: w / 2, y: h / 2 };
   return { s, tx: clampX(vw / 2 - c.x * s, s, w, vw), ty: clampY(vh / 2 - c.y * s, s, h, vh) };
 }
+
+/** На первой схеме оставшиеся уголки можно вышить в любом порядке из одного положения.
+ * Повторный поиск из этого положения возвращает привычный размер и ближайшую клетку. */
+export function cornerView(w: number, h: number, vw: number, vh: number, current: number,
+  big: boolean, map: boolean): Camera | undefined {
+  if (big || current > OPEN_DP) return;
+  const bottom = 72; // две строки совета с отступами
+  const top = map ? MAP_DP + MAP_MARGIN + 2 * MAP_PAD : bottom;
+  const scale = Math.min(OPEN_DP, vw / w, (vh - top - bottom) / h);
+  if (scale < NUMBERS_DP || scale < fitScale(w, h, vw, vh)) return;
+  if (current <= scale + 0.001) return;
+  return centerOn(w / 2, h / 2, scale, vw, vh + top - bottom);
+}

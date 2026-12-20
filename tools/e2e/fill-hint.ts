@@ -1,4 +1,5 @@
 import type { Browser, Page } from 'playwright';
+import { openCamera } from '../../src/canvas/camera';
 
 /** Первый стежок без каталога. Проверяем реальную подсказку до первой заливки. */
 export async function checkFillHint(browser: Browser, base: string, check: (ok: boolean, what: string) => void,
@@ -37,11 +38,26 @@ export async function checkFillHint(browser: Browser, base: string, check: (ok: 
         check(!await hint.count(), 'без заливки нет совета о двойном касании');
         continue;
       }
+      const brush = await id('hint-brush').innerText({ timeout: 5000 });
+      check(!await hint.count() && brush.includes(mouse ? 'мышью' : 'пальцем'),
+        'после первого стежка сначала кисть — ' + mode);
+      const { s } = openCamera(19, 19, box.width, box.height, true);
+      const cross = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+      const edges = [-1, 1].flatMap((i) => [-1, 1].flatMap((j) =>
+        [[3 * i, 5 * j], [4 * i, 5 * j], [4 * i, 4 * j]]));
+      for (const [n, [dx, dy]] of [...cross, ...edges].slice(0, 15).entries()) {
+        if (mouse) await page.mouse.click(x + dx * s, y + dy * s);
+        else await page.touchscreen.tap(x + dx * s, y + dy * s);
+        await page.waitForTimeout(320);
+        if (n === 13) check(!await hint.count() && (await id('where').innerText()).trim().endsWith('58'),
+          'на 15-м стежке ещё нет совета о заливке — ' + mode);
+      }
       const words = (await hint.innerText({ timeout: 5000 })).replace(/\s+/g, ' ');
       const rect = (await hint.boundingBox())!;
       const inside = rect.x >= box.x && rect.x + rect.width <= box.x + box.width
         && rect.y > y && rect.y + rect.height <= box.y + box.height;
-      check(inside && words.includes(mouse ? 'Один щелчок' : 'Два касания')
+      check(inside && !errors.length && (await id('where').innerText()).trim().endsWith('57')
+        && words.includes(mouse ? 'Один щелчок' : 'Два касания')
         && words.includes('вся группа') && words.includes('за краем') && rect.height <= 60,
       'совет о заливке ' + mode + ', высота ' + rect.height + ' — ' + words);
     } finally {
