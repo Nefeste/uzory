@@ -164,6 +164,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
 
   // подсказки: одной строкой, пока их не выключили и пока на канве нет другой строки
   const percent = session ? session.state.percent : 0;
+  const progress = session?.state.total ? session.state.done * 100 / session.state.total : percent;
   const { selected, target } = session
     ? threadFocus(session.state.left, choice, settings.autoNext)
     : { selected: choice, target: -1 };
@@ -315,7 +316,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
 
   const right = (
     <View style={styles.right}>
-      <Txt dim testID="percent">{T.common.percent(percent)}</Txt>
+      <Txt dim testID="percent">{T.common.percent(progress)}</Txt>
       <Pressable onPress={() => setPanel(panel ? null : 'menu')} hitSlop={10} accessibilityRole="button"
         accessibilityLabel={T.stitch.menu} style={styles.menuBtn} testID="menu">
         <Icon name="more" color={theme.text} />
@@ -343,7 +344,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
             />
           ) : <ActivityIndicator style={styles.msg} color={theme.accent} />}
         {/* доля вышитого — тонкой линией кумачом по верху канвы: прогресс виден краем глаза (3.5) */}
-        <View style={[styles.progress, { width: `${percent}%`, backgroundColor: theme.accent }]} testID="progress-line" />
+        <View style={[styles.progress, { width: `${progress}%`, backgroundColor: theme.accent }]} testID="progress-line" />
         {shown && !finishing ? (
           // строка поверх канвы приходит снизу и уходит вниз, а не появляется рывком (3.7); новый текст —
           // в той же строке: две строки разом, уходящая и новая, путали бы и глаз, и сценарий

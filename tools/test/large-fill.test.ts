@@ -65,3 +65,12 @@ test('число добавочных клеток в вопросе и скло
     expect(ru.stitch.fillAmount(count, 65)).toContain(String(count) + '\u00a0' + noun);
   }
 });
+
+test('первый стежок виден даже до полного процента, последний не засчитываем заранее', () => {
+  expect(ru.common.percent(0)).toBe('0 %');
+  expect(ru.common.percent(100 / 5000)).toBe('<1 %');
+  expect(ru.home.continue(0.99)).toContain('<1 %');
+  expect(ru.common.percent(1)).toBe('1 %');
+  expect(ru.common.percent(99.999)).toBe('99 %');
+  expect(ru.common.percent(100)).toBe('100 %');
+});

@@ -16,7 +16,7 @@ import { loadIndex, type WorkEntry } from './works';
 export const NEW_DAYS = 7;
 
 export const keyOf = (p: PackPicture) => `${p.id}@${p.v}`;
-export const percentOf = (w: WorkEntry) => Math.floor((w.done * 100) / Math.max(1, w.total));
+export const percentOf = (w: WorkEntry) => (w.done * 100) / Math.max(1, w.total);
 
 export interface Catalog {
   /** картинки библиотеки, без скрытых */

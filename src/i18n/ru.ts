@@ -18,6 +18,7 @@ const big = (n: number) => (n < 10000 ? String(n) : String(n).replace(/\B(?=(\d{
 const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 const MONTHS_NOM = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 
+const progressNumber = (p: number) => p > 0 && p < 1 ? '<1' : String(Math.floor(p));
 const fillRule = 'Если добавится не меньше 32 клеток, сначала покажем их число и спросим.';
 
 export const ru = {
@@ -37,17 +38,17 @@ export const ru = {
     picMeta: (size: 'S' | 'M' | 'L' | 'XL', n: number, min: number) =>
       `${({ S: 'Малая', M: 'Средняя', L: 'Большая', XL: 'Огромная' })[size]} · ${threads(n)} · ≈ ${duration(min)}`,
     /** неразрывный пробел: на маленькой плитке календаря «%» не уходит на вторую строку */
-    percent: (p: number) => `${p}\u00a0%`,
+    percent: (p: number) => `${progressNumber(p)}\u00a0%`,
   },
   home: {
     daily: 'Картинка дня',
     firstNote: 'Две минуты — и вы уже умеете вышивать',
     stitch: 'Вышивать',
-    continue: (p: number) => `Продолжить · ${p} %`,
+    continue: (p: number) => `Продолжить · ${progressNumber(p)} %`,
     again: 'Вышить ещё раз',
     doneMark: 'Готово ✓',
     tomorrow: 'Завтра — новая картинка',
-    last: (title: string, p: number) => `Продолжить: ${title}, ${p} %`,
+    last: (title: string, p: number) => `Продолжить: ${title}, ${progressNumber(p)} %`,
     library: 'Библиотека',
     works: 'Мои работы',
     calendar: 'Календарь',
@@ -134,7 +135,7 @@ export const ru = {
   },
   picture: {
     stitch: 'Вышивать',
-    continue: (p: number) => `Продолжить (${p} %)`,
+    continue: (p: number) => `Продолжить (${progressNumber(p)} %)`,
     again: 'Вышить ещё раз',
     about: 'О картине',
     hide: 'Свернуть',
@@ -342,7 +343,7 @@ export const ru = {
     about: 'О картине',
     source: 'Источник',
     notForRelease: 'Только для проверки: в выпуск — после «да» владельца и решения о правах',
-    progress: (p: number) => `Вышито ${p} % — откроется с того же места`,
+    progress: (p: number) => `Вышито ${progressNumber(p)} % — откроется с того же места`,
     stats: (singles: string, small: string, minDist: string) => `одиночных ${singles} % · в мелких пятнах ${small} % · различимость ${minDist}`,
     picksNote: 'Отбор: «Да» — в выпуск, «Нет» — убрать, «Позже» — вернуться к ней. Под отметкой можно коротко написать, что поправить. Отметки и комментарии хранятся здесь; «Скопировать решения» даёт текст для ассистента — он поставит «да» в карточки и поправит то, о чём комментарий.',
     picks: { yes: 'Да', no: 'Нет', later: 'Позже' } as Record<'yes' | 'no' | 'later', string>,
@@ -509,7 +510,7 @@ export const ru = {
     cardNote: 'Для владельца: карточка YAML и снимок без метаданных — для «Природы» и «Городов».',
     list: 'Мои узоры',
     empty: 'Здесь будут ваши узоры.',
-    continue: (p: number) => `Продолжить · ${p} %`,
+    continue: (p: number) => `Продолжить · ${progressNumber(p)} %`,
     again: 'Вышить ещё раз',
     /** последняя готовая работа узора — экран «Готово» */
     done: 'Готовая работа',
