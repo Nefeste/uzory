@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { shortOrnament } from '../engine/library';
+import { shortOrnament } from '../engine/shortOrnament';
 import { clothRgb, workCanvas } from '../engine/looks';
 import type { PackPicture } from '../engine/pack';
 import { estimateMinutes } from '../engine/pattern';

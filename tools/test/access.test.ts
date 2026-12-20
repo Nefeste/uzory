@@ -3,7 +3,8 @@ import { describe, expect, test } from 'bun:test';
 import { access, type AccessContext } from '../../src/engine/access';
 import { Daily } from '../../src/engine/calendar';
 import { addDays, daysBetween, isDate, localDate, mondayOf, monthGrids } from '../../src/engine/dates';
-import { nextPicture, shortOrnament, type Picture } from '../../src/engine/library';
+import { shortOrnament } from '../../src/engine/shortOrnament';
+import { nextPicture, type Picture } from '../../src/engine/library';
 
 const pic = (id: string, over: Partial<Picture> = {}): Picture => ({
   id, v: 1, title: id, collection: 'painting', order: 10, size: 'M',
