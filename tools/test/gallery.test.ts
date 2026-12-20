@@ -2,7 +2,7 @@
 // один раз и по порядку; рамы с гвоздями и табличками — на стене, между рушником и полом, и не наезжают друг на
 // друга; большие — выше обычных; рама работы — из рам игрока и всегда одна и та же.
 import { describe, expect, test } from 'bun:test';
-import { BIG_CELLS, frameFor, hangWalls, type HangItem, openingOf, pictureIn, ROOM, wallOf } from '../../src/engine/gallery';
+import { BIG_CELLS, frameFor, hangWalls, type HangItem, openingOf, pictureIn, ROOM, wallOf, wallStatus } from '../../src/engine/gallery';
 import { FRAMES } from '../../src/engine/looks';
 import type { Rect } from '../../src/engine/scene';
 
@@ -104,4 +104,13 @@ describe('«Светлица»: рамы работ', () => {
     expect(new Set(got).size).toBe(3);
     expect(MIX.map((m) => frameFor(m.id, mine).id)).toEqual(got);
   });
+});
+
+test('не показываем голую стену или одинокую раму до готовности обоих слоёв', () => {
+  expect(wallStatus('ready', 'pending')).toBe('pending');
+  expect(wallStatus('pending', 'ready')).toBe('pending');
+  expect(wallStatus('ready', 'ready')).toBe('ready');
+  expect(wallStatus('ready')).toBe('ready');
+  expect(wallStatus('pending', 'failed')).toBe('failed');
+  expect(wallStatus('failed')).toBe('failed');
 });
