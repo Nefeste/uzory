@@ -39,6 +39,7 @@ import { checkLargeFill } from './large-fill';
 import { checkThreadReturn } from './thread-return';
 import { checkFirstFill } from './first-fill';
 import { checkFillHint } from './fill-hint';
+import { checkResumeView } from './resume-view';
 import { type MediaEvent, musicRise, riseInTime } from './music-rise';
 import { E2E_SECRET, e2ePack } from './net';
 import { allButLast, seed, seedDone, seedWork, seedWorks } from './seed';
@@ -2110,6 +2111,7 @@ try {
   await checkThreadReturn(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
   await checkFirstFill(browser, base, check);
   await checkFillHint(browser, base, check);
+  await checkResumeView(browser, base, check);
 
   // пальцы (docs/specs/2026-09-canvas.md, «Жесты», критерий 2) — касания через CDP: касание клетки
   // вышивает её сразу; второй палец в первые 100 мс — это был масштаб: стежка нет, канва как была;

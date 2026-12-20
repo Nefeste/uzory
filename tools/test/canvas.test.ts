@@ -1,7 +1,7 @@
 // Кисть и камера (docs/06-testing.md, «Канва»): обход сетки против перебора, пределы камеры,
 // размер номера на клетке.
 import { describe, expect, test } from 'bun:test';
-import { inMap, mapRect, showDetail, clampScale, clampX, fitScale, MAX_DP, NUMBERS_DP, OPEN_BIG_DP, openCamera, wheelFactor, zoomAround } from '../../src/canvas/camera';
+import { canvasPosition, inMap, mapRect, showDetail, clampScale, clampX, fitScale, MAX_DP, NUMBERS_DP, OPEN_BIG_DP, openCamera, wheelFactor, zoomAround } from '../../src/canvas/camera';
 import { DIGIT_FONT_SIZE, GLYPH_H } from '../../src/canvas/glyphs';
 import { SKSL } from '../../src/canvas/shader';
 import { traverse } from '../../src/canvas/traverse';
@@ -132,4 +132,15 @@ test('готовая вышивка сохраняет фактуру без и�
   expect(showDetail(5, 2, true)).toBe(false);
   expect(showDetail(14, 3, false)).toBe(false);
   expect(showDetail(NUMBERS_DP, 1, false)).toBe(true);
+});
+
+test('продолжение у края, смена масштаба в настройках и старый указатель', () => {
+  const camera = { s: 44, tx: 70, ty: 192 };
+  const at = canvasPosition(camera, 360, 560, false, true, 2);
+  expect(at).toMatchObject({ x: 2.5, y: 2, map: true, thread: 2 });
+  expect(openCamera(19, 19, 360, 560, false, at)).toEqual(camera);
+  expect(openCamera(80, 80, 360, 560, true, at).s).toBe(OPEN_BIG_DP);
+  expect(openCamera(80, 80, 360, 560, false, { x: 2.5, y: 2 }).s).toBe(28);
+  expect(openCamera(19, 19, 430, 760, false, { ...at, scale: 2 }).s).toBe(fitScale(19, 19, 430, 760));
+  expect(openCamera(80, 80, 360, 560, false, { ...at, x: NaN })).toEqual(openCamera(80, 80, 360, 560, false));
 });

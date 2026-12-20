@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { type Camera, openCamera } from '../canvas/camera';
+import { type Camera, canvasPosition, openCamera } from '../canvas/camera';
 import { fieldOf } from '../canvas/shader';
 import { type CanvasApi, StitchCanvas } from '../canvas/StitchCanvas';
 import { DIGIT_FONT_SIZE } from '../canvas/textures';
@@ -35,7 +35,7 @@ import { Icon } from '../ui/Icon';
 function leave(session: WorkSession, api: { current: CanvasApi | null }, size: { current: { w: number; h: number } | null }) {
   const c = api.current?.camera();
   const sz = size.current;
-  if (c && sz) session.at = { x: (sz.w / 2 - c.tx) / c.s, y: (sz.h / 2 - c.ty) / c.s };
+  if (c && sz) session.at = { ...session.at, x: (sz.w / 2 - c.tx) / c.s, y: (sz.h / 2 - c.ty) / c.s, scale: c.s };
   void session.flush(true);
   session.dispose();
 }
@@ -118,7 +118,8 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
       setCanvasId(s.canvas);
       if (!openId) onStarted?.(s.id);
       s.onSaveError = () => setLine({ text: Platform.OS === 'web' ? T.stitch.saveFailedWeb : T.stitch.saveFailed });
-      setChoice(openingThread(s.state.left, initialThread));
+      setChoice(openingThread(s.state.left, initialThread ?? s.at?.thread));
+      setShowMap(!s.mystery && s.at?.map === true);
       setSession(s);
     })();
     return () => {
@@ -128,6 +129,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pattern, openId, initialThread]);
 
+  const [move, setMove] = useState(0);
   // уход с экрана и сворачивание — запись сразу (docs/04-data-model.md, «Файл стежков»)
   useEffect(() => {
     if (!session) return;
@@ -163,6 +165,23 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   const { selected, target } = session
     ? threadFocus(session.state.left, choice, settings.autoNext)
     : { selected: choice, target: -1 };
+  // Читаем камеру один раз после жеста или полёта, не на каждом кадре.
+  useEffect(() => {
+    if (!session || !size || session.state.finished) return;
+    const remember = () => {
+      const c = api.current?.camera();
+      if (c) session.remember(canvasPosition(c, size.w, size.h, settings.bigNumbers, showMap, selected));
+    };
+    const timer = setTimeout(remember, 480);
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st !== 'active') remember();
+    });
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
+  }, [session, size, settings.bigNumbers, showMap, selected, move]);
+
   const pickThread = (t: number) => {
     // Касание галочки или пипетка на готовой клетке не сбивают автоматический выбор.
     if (settings.autoNext && session?.state.left[t] === 0) return;
@@ -280,7 +299,10 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
     if (t !== selected) setChoice(t);
     const c: Camera = api.current?.camera() ?? { s: 1, tx: 0, ty: 0 };
     const g = nearestGroup(pattern, session.state.stitched, t, (size.w / 2 - c.tx) / c.s, (size.h / 2 - c.ty) / c.s);
-    if (g) api.current?.flyTo(g);
+    if (g) {
+      api.current?.flyTo(g);
+      setMove((n) => n + 1);
+    }
   };
 
   const hintText = hint ? (mouse ? T.stitch.hintsMouse : T.stitch.hints)[hint] : null;
@@ -315,7 +337,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
               width={size.w} height={size.h} apiRef={api} dark={theme.dark} mystery={mystery} showMap={showMap}
               initial={openCamera(pattern.w, pattern.h, size.w, size.h, settings.bigNumbers, session.at)}
               onStroke={onStroke} onForeign={onForeign} onPick={onPick} onFill={onFill} onTick={tick}
-              onCamera={() => act('camera')}
+              onCamera={() => { act('camera'); setMove((n) => n + 1); }}
             />
           ) : <ActivityIndicator style={styles.msg} color={theme.accent} />}
         {/* доля вышитого — тонкой линией кумачом по верху канвы: прогресс виден краем глаза (3.5) */}

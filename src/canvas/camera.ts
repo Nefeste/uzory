@@ -120,15 +120,31 @@ export function centerOn(cx: number, cy: number, s: number, vw: number, vh: numb
   return { s, tx: vw / 2 - cx * s, ty: vh / 2 - cy * s };
 }
 
+export interface CanvasPosition {
+  x: number;
+  y: number;
+  scale?: number;
+  big?: boolean;
+  map?: boolean;
+  thread?: number;
+}
+
+export function canvasPosition(c: Camera, width: number, height: number, big: boolean, map: boolean, thread: number): CanvasPosition {
+  return { x: (width / 2 - c.tx) / c.s, y: (height / 2 - c.ty) / c.s, scale: c.s, big, map, thread };
+}
+
 /**
  * Камера открытия: малая картинка, которая целиком помещается в рабочем масштабе, —
  * целиком; иначе — масштаб открытия там, где вышивали в прошлый раз, или в центре.
  */
-export function openCamera(w: number, h: number, vw: number, vh: number, big: boolean, at?: { x: number; y: number }): Camera {
+export function openCamera(w: number, h: number, vw: number, vh: number, big: boolean, at?: CanvasPosition): Camera {
   'worklet';
   const fit = fitScale(w, h, vw, vh);
-  if (fit >= NUMBERS_DP) return centerOn(w / 2, h / 2, fit, vw, vh);
-  const s = big ? OPEN_BIG_DP : OPEN_DP;
-  const c = at ?? { x: w / 2, y: h / 2 };
+  const pos = at && Number.isFinite(at.x) && Number.isFinite(at.y) ? at : undefined;
+  const scale = pos?.big === big ? pos.scale : undefined;
+  const saved = scale !== undefined && Number.isFinite(scale) && scale > 0;
+  if (!saved && fit >= NUMBERS_DP) return centerOn(w / 2, h / 2, fit, vw, vh);
+  const s = saved ? clampScale(scale, w, h, vw, vh) : big ? OPEN_BIG_DP : OPEN_DP;
+  const c = pos ?? { x: w / 2, y: h / 2 };
   return { s, tx: clampX(vw / 2 - c.x * s, s, w, vw), ty: clampY(vh / 2 - c.y * s, s, h, vh) };
 }
