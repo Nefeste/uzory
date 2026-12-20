@@ -24,7 +24,7 @@ import { SIGN_GAP, signGrid, signLines } from '../../src/engine/signature';
 import { makeGift, readGift } from '../../src/engine/gift';
 import { CANVAS, type Pattern } from '../../src/engine/pattern';
 import { shareLayout } from '../../src/engine/share';
-import { fillRegion, nearestGroup } from '../../src/engine/regions';
+import { fillRegion, firstThreadPosition, nearestGroup } from '../../src/engine/regions';
 import { hash32 } from '../../src/engine/seed';
 import { newKeyPair } from '../../src/engine/sign';
 import { TUNE_SIDE, TUNE_THREADS } from '../../src/state/decisions';
@@ -115,6 +115,8 @@ const check = (ok: boolean, what: string) => {
  * крестиками (1620 × 1701) рисовалась там дольше 15 с — тег v0.24.0 упал на «Стежки на картинке»
  * (01.11.2026); на машине разработчика — секунда-две. Ровным цветом та же картинка — 8,5 с на раннере.
  */
+// Браузер ждёт окончания перехода внутри click, пока Skia рисует файл.
+// Ожидание download уже идёт с тем же бюджетом с момента перед нажатием.
 const SHARE_MS = 60_000;
 
 /**
@@ -158,9 +160,9 @@ async function doubleTap(page: Page, x: number, y: number, gap = 80) {
   await cdp.detach();
 }
 
-async function cellPoint(page: Page, p: Pattern, cell: number) {
+async function cellPoint(page: Page, p: Pattern, cell: number, fresh = false) {
   const box = (await page.getByTestId('canvas').boundingBox())!;
-  const c = openCamera(p.w, p.h, box.width, box.height, false);
+  const c = openCamera(p.w, p.h, box.width, box.height, false, fresh ? firstThreadPosition(p, 0) : undefined);
   const x = cell % p.w;
   const y = (cell - x) / p.w;
   return { x: box.x + c.tx + (x + 0.5) * c.s, y: box.y + c.ty + (y + 0.5) * c.s, s: c.s };
@@ -173,7 +175,7 @@ async function cellPoint(page: Page, p: Pattern, cell: number) {
  */
 async function openCell(page: Page, p: Pattern): Promise<number> {
   const box = (await page.getByTestId('canvas').boundingBox())!;
-  const c = openCamera(p.w, p.h, box.width, box.height, false);
+  const c = openCamera(p.w, p.h, box.width, box.height, false, firstThreadPosition(p, 0));
   const map = mapRect(p.w, p.h, box.width, box.height, c.s);
   let any = -1;
   let anyD = Infinity;
@@ -255,7 +257,7 @@ async function farAway(page: Page, p: Pattern, t: number, done: number) {
     }
     return c;
   };
-  const open = openCamera(p.w, p.h, W, H, false);
+  const open = openCamera(p.w, p.h, W, H, false, firstThreadPosition(p, 0));
   const far = await away(open);
   const tap = pick(far);
   const l0 = await left();
@@ -859,7 +861,7 @@ try {
   await page.screenshot({ path: join(OUT, '03-done.png') });
   // «Поделиться» в вебе — файл PNG: работа в рамке, под ней подпись
   const shared = page.waitForEvent('download', { timeout: SHARE_MS });
-  await page.getByTestId('share').click();
+  await page.getByTestId('share').click({ timeout: SHARE_MS });
   const png = await shared.then(async (d) => ({ name: d.suggestedFilename(), bytes: readFileSync((await d.path())!) })).catch(() => null);
   const dims = png && png.bytes.subarray(1, 4).toString() === 'PNG' ? [png.bytes.readUInt32BE(16), png.bytes.readUInt32BE(20)] : [0, 0];
   const firstShare = shareLayout(first.w, first.h);
@@ -894,7 +896,10 @@ try {
   await page.getByTestId('next').waitFor({ timeout: 10_000 });
   await page.getByTestId('next').click();
   await page.getByTestId('daily-stitch').waitFor({ timeout: 10_000 }).catch(() => {});
-  const homeWall = await page.getByTestId('home-svetlitsa-count').innerText().catch(() => '');
+  // Картинка дня появляется до чтения указателя работ. Дождаться самого счётчика.
+  const wallLabel = page.getByTestId('home-svetlitsa-count');
+  await wallLabel.filter({ hasText: /^1\s+работа на стене$/ }).waitFor({ timeout: 10_000 }).catch(() => {});
+  const homeWall = await wallLabel.innerText().catch(() => '');
   check(homeWall.replace(/\u00a0/g, ' ') === '1 работа на стене', `на главной — «Светлица»: «${homeWall}»`);
   // сегодняшняя картинка дня — по календарю встроенного набора; если это «Розетка», начатая выше,
   // на её кнопке «Продолжить» (так и вышло 4 октября 2026 года)
@@ -948,7 +953,7 @@ try {
   await page.getByTestId('back').click();
   await page.getByTestId('replay').waitFor({ timeout: 10_000 });
   const sharedAgain = page.waitForEvent('download', { timeout: SHARE_MS });
-  await page.getByTestId('share').click();
+  await page.getByTestId('share').click({ timeout: SHARE_MS });
   const pngAgain = await sharedAgain.then(async (d) => readFileSync((await d.path())!)).catch(() => null);
   const lookFirst = png ? await lookAtShare(png.bytes, first) : null;
   const lookAgain = pngAgain ? await lookAtShare(pngAgain, first) : null;
@@ -1548,7 +1553,7 @@ try {
     });
     const shareNow = async () => {
       const got = pl.waitForEvent('download', { timeout: SHARE_MS });
-      await pl.getByTestId('share').click();
+      await pl.getByTestId('share').click({ timeout: SHARE_MS });
       return got.then(async (d) => readFileSync((await d.path())!)).catch(() => null);
     };
     const openDone = async () => {
@@ -1930,7 +1935,7 @@ try {
   await page2.screenshot({ path: join(OUT, '03-done-about.png') });
   await page2.getByTestId('done-about-close').click();
   const shared2 = page2.waitForEvent('download', { timeout: SHARE_MS });
-  await page2.getByTestId('share').click();
+  await page2.getByTestId('share').click({ timeout: SHARE_MS });
   const png2 = await shared2.then(async (d) => ({ name: d.suggestedFilename(), bytes: readFileSync((await d.path())!) })).catch(() => null);
   const dims2 = png2 ? [png2.bytes.readUInt32BE(16), png2.bytes.readUInt32BE(20)] : [0, 0];
   // мелкая клетка (меньше SHARE_STITCHES_FROM) — цветом в любом стиле; под рамкой — название, автор и год,
@@ -1969,7 +1974,7 @@ try {
     await pg.mouse.click(pt.x, pt.y);
     const done = await pg.getByTestId('replay').waitFor({ timeout: 15_000 }).then(() => true, () => false);
     const dl = done ? pg.waitForEvent('download', { timeout: SHARE_MS }) : null;
-    if (done) await pg.getByTestId('share').click();
+    if (done) await pg.getByTestId('share').click({ timeout: SHARE_MS });
     const bytes = dl ? await dl.then(async (d) => readFileSync((await d.path())!)).catch(() => null) : null;
     await ctx.close();
     if (bytes) writeFileSync(join(OUT, `03-share-${name}.png`), bytes);
@@ -2013,7 +2018,7 @@ try {
     const t = p.cells[cell];
     if (t !== 0) await off.getByTestId(`thread-${t + 1}`).click();
     const before = await offLeft();
-    const pt = await cellPoint(off, p, cell);
+    const pt = await cellPoint(off, p, cell, true);
     await off.mouse.click(pt.x, pt.y);
     await off.waitForFunction((n) => Number(document.querySelector('[data-testid="where"]')?.textContent?.match(/(\d+)\s*$/)?.[1]) === n - 1,
       before, { timeout: 5000 }).catch(() => {});
@@ -2070,7 +2075,7 @@ try {
   await off.getByTestId('picture-stitch').click();
   const two = daily ? await offStitch(packPattern(builtin, daily)) : { before: 0, after: 0, t: 0, cell: -1 };
   const dailyAgain = await offCard();
-  check(!!daily && dailyCard.includes(daily.title) && two.after === two.before - 1 && dailyAgain.startsWith('Продолжить'),
+  check(!!daily && dailyCard.includes(daily.title) && two.t === 0 && two.after === two.before - 1 && dailyAgain.startsWith('Продолжить'),
     `без сети: картинка дня «${daily?.title}» из календаря вышивается (осталось ${two.before} → ${two.after}), на карточке — «${dailyAgain}»`);
   await off.getByTestId('back').click();
   await off.getByTestId('calendar').waitFor();
@@ -2089,7 +2094,7 @@ try {
   await off.getByTestId(`tile-${ru?.id}`).click();
   await off.getByTestId('picture-stitch').click();
   const three = ruPattern ? await offStitch(ruPattern) : { before: 0, after: 0, t: 0, cell: -1 };
-  check(!!ru && three.after === three.before - 1,
+  check(!!ru && three.t === 0 && three.after === three.before - 1,
     `без сети: «${ru?.title}» (${ru?.size}) из библиотеки открылась и вышивается (осталось ${three.before} → ${three.after})`);
   // заодно «далеко»: большая картинка открыта новой работой, вышита одна клетка
   if (ruPattern) await farAway(off, ruPattern, three.t, three.cell);

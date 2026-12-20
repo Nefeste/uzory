@@ -44,7 +44,8 @@ export async function checkThreadSearch(browser: Browser, base: string, first: P
       await where.tap();
       await page.waitForTimeout(950);
       const found = await where.innerText();
-      await page.touchscreen.tap(x, y - 3 * 28);
+      // После поиска невышитая клетка находится прямо в центре, даже у кольца.
+      await page.touchscreen.tap(x, y);
       await page.waitForTimeout(600);
       const sewn = await where.innerText();
       check(found === 'Где ещё? 20' && sewn === 'Где ещё? 19', `поиск и стежок третьей нитью — «${found}» → «${sewn}»`);

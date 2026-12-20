@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { type Camera, canvasPosition, openCamera } from '../canvas/camera';
+import { type Camera, canvasPosition, isWholeView, openCamera } from '../canvas/camera';
 import { fieldOf } from '../canvas/shader';
 import { type CanvasApi, StitchCanvas } from '../canvas/StitchCanvas';
 import { DIGIT_FONT_SIZE } from '../canvas/textures';
@@ -35,7 +35,8 @@ import { Icon } from '../ui/Icon';
 function leave(session: WorkSession, api: { current: CanvasApi | null }, size: { current: { w: number; h: number } | null }) {
   const c = api.current?.camera();
   const sz = size.current;
-  if (c && sz) session.at = { ...session.at, x: (sz.w / 2 - c.tx) / c.s, y: (sz.h / 2 - c.ty) / c.s, scale: c.s };
+  if (c && sz) session.at = { ...session.at, x: (sz.w / 2 - c.tx) / c.s, y: (sz.h / 2 - c.ty) / c.s, scale: c.s,
+    fit: isWholeView(c, session.pattern.w, session.pattern.h, sz.w, sz.h) };
   void session.flush(true);
   session.dispose();
 }
@@ -174,7 +175,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
     if (!session || !size || session.state.finished) return;
     const remember = () => {
       const c = api.current?.camera();
-      if (c) session.remember(canvasPosition(c, size.w, size.h, settings.bigNumbers, showMap, selected));
+      if (c) session.remember(canvasPosition(c, size.w, size.h, settings.bigNumbers, showMap, selected, pattern));
     };
     const timer = setTimeout(remember, 480);
     const sub = AppState.addEventListener('change', (st) => {
@@ -184,7 +185,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
       clearTimeout(timer);
       sub.remove();
     };
-  }, [session, size, settings.bigNumbers, showMap, selected, move]);
+  }, [session, size, settings.bigNumbers, showMap, selected, move, pattern]);
 
   const pickThread = (t: number) => {
     // Касание галочки или пипетка на готовой клетке не сбивают автоматический выбор.
@@ -218,6 +219,12 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   };
 
   const after = (s: WorkSession, thread: number) => {
+    // После быстрого приближения отложенная запись могла застать переход.
+    // Запоминаем положение вместе со штрихом, не добавляя отдельную запись на диск.
+    const camera = api.current?.camera();
+    if (camera && size && !s.state.finished) {
+      s.at = canvasPosition(camera, size.w, size.h, settings.bigNumbers, showMap, selected, pattern);
+    }
     setVersion((v) => v + 1);
     if (s.state.left[thread] === 0 && justDone !== thread) {
       setJustDone(thread);

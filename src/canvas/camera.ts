@@ -120,17 +120,33 @@ export function centerOn(cx: number, cy: number, s: number, vw: number, vh: numb
   return { s, tx: vw / 2 - cx * s, ty: vh / 2 - cy * s };
 }
 
+/** Отпускание двух пальцев на общем плане. Огромное полотно должно остаться подвижным. */
+export function fittedCamera(s: number, w: number, h: number, vw: number, vh: number): Camera | null {
+  'worklet';
+  const fit = fitScale(w, h, vw, vh);
+  if (Math.abs(s - fit) > 0.0001 || w * fit > vw || h * fit > vh) return null;
+  return centerOn(w / 2, h / 2, fit, vw, vh);
+}
+
 export interface CanvasPosition {
   x: number;
   y: number;
   scale?: number;
+  fit?: boolean;
   big?: boolean;
   map?: boolean;
   thread?: number;
 }
 
-export function canvasPosition(c: Camera, width: number, height: number, big: boolean, map: boolean, thread: number): CanvasPosition {
-  return { x: (width / 2 - c.tx) / c.s, y: (height / 2 - c.ty) / c.s, scale: c.s, big, map, thread };
+export function isWholeView(c: Camera, w: number, h: number, vw: number, vh: number): boolean {
+  'worklet';
+  const whole = fittedCamera(c.s, w, h, vw, vh);
+  return !!whole && Math.abs(c.tx - whole.tx) < 0.001 && Math.abs(c.ty - whole.ty) < 0.001;
+}
+
+export function canvasPosition(c: Camera, width: number, height: number, big: boolean, map: boolean, thread: number,
+  pattern: { w: number; h: number }): CanvasPosition {
+  return { x: (width / 2 - c.tx) / c.s, y: (height / 2 - c.ty) / c.s, scale: c.s, fit: isWholeView(c, pattern.w, pattern.h, width, height), big, map, thread };
 }
 
 /**
@@ -141,18 +157,11 @@ export function openCamera(w: number, h: number, vw: number, vh: number, big: bo
   'worklet';
   const fit = fitScale(w, h, vw, vh);
   const pos = at && Number.isFinite(at.x) && Number.isFinite(at.y) ? at : undefined;
+  if (pos?.fit === true && pos.big === big) return centerOn(w / 2, h / 2, fit, vw, vh);
   const scale = pos?.big === big ? pos.scale : undefined;
   const saved = scale !== undefined && Number.isFinite(scale) && scale > 0;
   if (!saved && fit >= NUMBERS_DP) return centerOn(w / 2, h / 2, fit, vw, vh);
   const s = saved ? clampScale(scale, w, h, vw, vh) : big ? OPEN_BIG_DP : OPEN_DP;
   const c = pos ?? { x: w / 2, y: h / 2 };
   return { s, tx: clampX(vw / 2 - c.x * s, s, w, vw), ty: clampY(vh / 2 - c.y * s, s, h, vh) };
-}
-
-/** Отпускание двух пальцев на общем плане. Огромное полотно должно остаться подвижным. */
-export function fittedCamera(s: number, w: number, h: number, vw: number, vh: number): Camera | null {
-  'worklet';
-  const fit = fitScale(w, h, vw, vh);
-  if (Math.abs(s - fit) > 0.0001 || w * fit > vw || h * fit > vh) return null;
-  return centerOn(w / 2, h / 2, fit, vw, vh);
 }

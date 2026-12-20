@@ -140,7 +140,7 @@ test('готовая вышивка сохраняет фактуру без и�
 
 test('продолжение у края, смена масштаба в настройках и старый указатель', () => {
   const camera = { s: 44, tx: 70, ty: 192 };
-  const at = canvasPosition(camera, 360, 560, false, true, 2);
+  const at = canvasPosition(camera, 360, 560, false, true, 2, { w: 19, h: 19 });
   expect(at).toMatchObject({ x: 2.5, y: 2, map: true, thread: 2 });
   expect(openCamera(19, 19, 360, 560, false, at)).toEqual(camera);
   expect(openCamera(80, 80, 360, 560, true, at).s).toBe(OPEN_BIG_DP);
@@ -157,4 +157,15 @@ test('отпускание на общем плане показывает вс�
   expect(fittedCamera(s + 1, 19, 19, 360, 480)).toBeNull();
   expect(fittedCamera(1, 720, 19, 360, 480)).toBeNull();
   expect(fittedCamera(1, 19, 500, 360, 480)).toBeNull();
+});
+
+test('высота изменилась после записи вида до первого стежка — общий план по-прежнему целый', () => {
+  const p = { w: 23, h: 23 };
+  const initial = openCamera(p.w, p.h, 720, 678, false);
+  const saved = canvasPosition(initial, 720, 678, false, false, 0, p);
+  expect(saved.fit).toBe(true);
+  expect(openCamera(p.w, p.h, 720, 578, false, saved)).toEqual(openCamera(p.w, p.h, 720, 578, false));
+  const shifted = canvasPosition({ ...initial, ty: initial.ty + 35 }, 720, 678, false, true, 1, p);
+  expect(shifted.fit).toBe(false);
+  expect(openCamera(p.w, p.h, 720, 578, false, shifted).s).toBe(initial.s);
 });
