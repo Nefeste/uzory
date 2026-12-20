@@ -112,15 +112,16 @@ test('мышь, палец и перо на одном экране', () => {
   expect(mouseHints('', true)).toBe(true);
 });
 
-test('советы и настройки одинаково объясняют выбор перед заливкой', () => {
+test('на канве короткий совет, подробные условия остаются в настройках', () => {
   const { hints, hintsMouse } = ru.stitch;
-  expect(hints.fill).toContain('Одно касание — стежок');
+  expect(hints.start).toContain('двумя пальцами');
+  expect(hints.fill).toContain('Два касания');
   expect(hintsMouse.fill).toContain('Один щелчок — стежок');
   for (const advice of [hints.fill, hintsMouse.fill]) {
-    expect(advice).toContain('вся группа, даже за краем экрана');
-    const rule = advice.slice(advice.indexOf('Спросим'));
-    expect(rule).toContain('не меньше 32 клеток');
-    expect(rule).toContain('хотя бы четверть узора');
-    expect(ru.settings.fillNote).toContain(rule);
+    expect(advice).toContain('вся группа');
+    expect(advice).toContain('за краем');
+    expect(advice).not.toContain('32');
   }
+  expect(ru.settings.fillNote).toContain('не меньше 32 клеток');
+  expect(ru.settings.fillNote).toContain('хотя бы четверть узора');
 });
