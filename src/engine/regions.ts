@@ -84,3 +84,22 @@ export function nextThread(left: ArrayLike<number>, thread: number): number {
   }
   return -1;
 }
+
+/** Опора для новой работы. Не смещаем привычный центр, если нить уже рядом. */
+export function firstThreadPosition(p: Pattern, thread: number): { x: number; y: number } | undefined {
+  let best = Infinity;
+  let nearest = -1;
+  for (let i = 0; i < p.cells.length; i++) {
+    if (p.cells[i] !== thread) continue;
+    const x = i % p.w;
+    const dx = x + 0.5 - p.w / 2;
+    const dy = (i - x) / p.w + 0.5 - p.h / 2;
+    if (Math.abs(dx) <= 3 && Math.abs(dy) <= 3) return undefined;
+    const d = dx * dx + dy * dy;
+    if (d < best) {
+      nearest = i;
+      best = d;
+    }
+  }
+  return nearest < 0 ? undefined : { x: nearest % p.w + 0.5, y: Math.floor(nearest / p.w) + 0.5 };
+}

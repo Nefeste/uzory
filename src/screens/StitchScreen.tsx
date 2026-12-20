@@ -15,7 +15,7 @@ import { mouseHints, currentHint, type HintAction, type HintId, hintsAfter, hint
 import { type CanvasId, canvasLook, suitedCanvas } from '../engine/looks';
 import type { PackPicture } from '../engine/pack';
 import type { Pattern } from '../engine/pattern';
-import { fillPreview, fillRegion, nearestGroup, nextThread } from '../engine/regions';
+import { fillPreview, fillRegion, firstThreadPosition, nearestGroup, nextThread } from '../engine/regions';
 import { openingThread, threadFocus } from '../engine/threadFocus';
 import { T } from '../i18n';
 import { hasMusic, musicEnabled, musicEnter, musicLeave, musicNext, musicStart, musicStitch } from '../state/music';
@@ -118,7 +118,9 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
       setCanvasId(s.canvas);
       if (!openId) onStarted?.(s.id);
       s.onSaveError = () => setLine({ text: Platform.OS === 'web' ? T.stitch.saveFailedWeb : T.stitch.saveFailed });
-      setChoice(openingThread(s.state.left, initialThread ?? s.at?.thread));
+      const first = openingThread(s.state.left, initialThread ?? s.at?.thread);
+      if (!openId && !s.at && !s.mystery) s.at = firstThreadPosition(pattern, first);
+      setChoice(first);
       setShowMap(!s.mystery && s.at?.map === true);
       setSession(s);
     })();
