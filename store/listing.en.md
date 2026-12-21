@@ -1,8 +1,6 @@
-# Store listing — English
+# Uzory 1.1.40 · English reference
 
-For the English page of gornitsa.games and for later stores (1.2, `docs/07-roadmap.md`).
-Same rules as [`listing.ru.md`](listing.ru.md). Lengths and promises against the release are checked by
-`tools/test/store.test.ts`.
+For the [English site](site/page.en.md) and future stores. The game and its [RuStore listing](listing.ru.md) are in Russian.
 
 ## Title
 
@@ -10,40 +8,36 @@ Uzory: Cross-Stitch by Number
 
 ## Short description (up to 80 characters)
 
-Color by number as cross-stitch: folk ornaments, paintings, old Russia. No ads
+Cross-stitch offline, with a free daily picture and no ads
 
 ## Full description (up to 4000 characters)
 
-Uzory is color by number made to feel like cross-stitch. Every picture is a chart on linen canvas with numbered cells. Pick a thread and stitch — tap a cell or brush your finger across the canvas. From afar your work looks like real embroidery, and when it is finished the game replays how it was stitched, stitch by stitch.
+Choose a thread and tap a matching number. A cross appears on the linen. Slide your finger along a row to stitch several cells at once. A stitch only lands on its own number, so you can take your time.
 
-WHAT TO STITCH
-• More than three hundred pictures — from small five-minute patterns to a large painting and old photographs for several evenings.
-• Ornaments inspired by Russian folk embroidery: eight-pointed stars, rhombs, rosettes, towel borders.
-• Russia in Colour — photographs by Sergei Prokudin-Gorsky taken more than a hundred years ago, each with a short story.
-• Old charts — patterns from real embroidery sheets of 1850–1890.
-• Paintings — an early 20th-century river sunset from the Metropolitan Museum of Art, in the public domain, with a short story. Plus flowers from paintings and botanical plates, photos of nature and towns, and simple pictures for kids.
-• A new picture every day — free, forever. Missed a week? Past daily pictures wait in the calendar.
-• The larger the pattern, the finer the detail: the largest have more than a hundred thousand stitches, with faces and fabric patterns you can make out.
-• My Pattern — a cross-stitch chart from your own photo: you choose the frame, the main subject and the background. The photo never leaves your phone.
+Choose what to stitch
 
-CALM
-• No timers, no energy, no streaks.
-• No wrong stitches: a stitch only lands where it belongs.
-• Your work saves itself.
-• Quiet classical music and a soft stitch sound; both can be turned off.
+The library has over 300 pictures, from folk ornaments to vintage embroidery charts, paintings and flowers. Explore century-old photographs in Russia in Colour, or turn one of your own photos into a pattern on your phone. For a surprise, compare the stitch counts of three mystery options. The full picture appears as you finish.
 
-EASY ON THE EYES
-• Large numbers, two-finger zoom, brush, fill, thread picker.
-• "Where else?" finds the cells you have left.
-• Every thread has a number and a name.
-• Two styles: Cross and Mosaic.
+You can send your own chart as a mystery gift. The file contains the chart without the original photo. A friend can stitch it for free and read your message at the end.
 
-HONEST
-• No ads at all. No sign-up. Stitch built-in and downloaded pictures offline. New packs, purchases and subscription checks need a connection.
-• Free: every tool, today's picture and every past daily picture since you installed, the kids' collection, the first five pictures of every collection and your first own pattern.
-• Uzory+ unlocks the full library and more patterns from your photos. Monthly and annual plans renew automatically. Cancel in RuStore. You can finish works you started even after your subscription ends.
-• Frames and walls for finished works are a one-time purchase, yours forever. A dark wooden frame, a plain background, a mat and your signature are free for everyone.
+Work at your own pace
 
-Only real pictures: public-domain works, the studio's own photos and ornaments. No AI-generated images.
+Zoom in to read the numbers or zoom out to see the entire piece. Select a thread from the full palette and find its last unstitched cells. Before filling a large group you can preview the stitches and decide whether to continue by hand.
 
-Made by Gornitsa studio — gornitsa.games.
+Your phone saves your stitches. When you return to a piece, you’ll find your chosen thread and zoom level where you left them. You can stitch built-in and previously downloaded pictures offline. There are no ads, timers or sign-up screens. Music and stitch sounds have separate switches.
+
+Keep your favourites together
+
+Replay a piece stitch by stitch, choose a frame and visit Svetlitsa, your gallery of finished work. Share a single embroidery or send friends a picture of the whole wall.
+
+What’s free
+
+The daily picture and past daily pictures since you first opened the game, the kids’ collection, the first five pictures in each collection and your first chart from a photo are free. So are all tools, cross-stitch and mosaic styles, the gallery, a dark wooden frame and a plain background.
+
+Optional purchases
+
+Uzory+ opens the entire library and lets you create more patterns from your photos. Monthly and annual subscriptions renew automatically. You can cancel renewal in RuStore and finish any work you started even after your subscription ends.
+
+Extra frames and walls are separate one-time purchases. New picture packs, purchases and subscription checks need an internet connection.
+
+The game is in Russian. Made by Gornitsa Studio.
