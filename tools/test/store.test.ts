@@ -1,9 +1,12 @@
 // Карточка магазина (store/README.md): длины полей RuStore, чужие названия, файлы графики.
 import { describe, expect, test } from 'bun:test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
+import { parse } from 'yaml';
 import type { CollectionId } from '../../src/engine/library';
+import { LOOK_PRODUCTS } from '../../src/engine/looks';
+import { PLUS_PRODUCTS, PRODUCT_IDS } from '../../src/money/rustoreRules';
 import { readTracks } from '../audio/tracks';
 import { notInRelease } from '../content/build';
 import { listCards, readCard } from '../content/cards';
@@ -43,6 +46,8 @@ describe('карточка RuStore', () => {
   for (const [file, name, short] of [['listing.ru.md', 'Название', 'Краткое'], ['listing.en.md', 'Title', 'Short']] as const) {
     test(`${file}: длины полей`, () => {
       const s = sections(read(file));
+      expect(field(s, name)).toBeTruthy();
+      expect(field(s, short)).toBeTruthy();
       expect(field(s, name).length).toBeLessThanOrEqual(30);
       expect(field(s, short).length).toBeLessThanOrEqual(80);
       const full = field(s, file.endsWith('ru.md') ? 'Полное' : 'Full');
@@ -62,13 +67,30 @@ describe('карточка RuStore', () => {
     expect(entry?.slice(entry.indexOf('\n') + 1).trim()).toBe(news);
   });
 
-  test('частые вопросы: вопрос до 100 знаков, ответ до 500', () => {
-    const s = sections(read('faq.ru.md'));
+  test('до 10 разных вопросов по 100 знаков с ответами до 500', () => {
+    const faq = read('faq.ru.md');
+    const s = sections(faq);
     expect(s.size).toBeGreaterThanOrEqual(6);
+    expect(s.size).toBeLessThanOrEqual(10);
+    expect(faq.match(/^## /gm) ?? []).toHaveLength(s.size);
     for (const [q, a] of s) {
+      expect(q).toBeTruthy();
+      expect(a).toBeTruthy();
       expect(q.length).toBeLessThanOrEqual(100);
       expect(a.length).toBeLessThanOrEqual(500);
     }
+  });
+
+  test('товары анкеты совпадают с подписками и оформлениями в игре', () => {
+    const forms = sections(read('forms.md'));
+    const rows = [...field(forms, 'Товары RuStore Pay').matchAll(/^\| `([^`]+)` \| ([^|]+) \|/gm)];
+    expect(rows.map((m) => m[1]).sort()).toEqual([...PRODUCT_IDS, ...LOOK_PRODUCTS].sort());
+    for (const id of PRODUCT_IDS) {
+      const period = PLUS_PRODUCTS[id] === 'month' ? 'P1M' : 'P1Y';
+      expect(rows.find((m) => m[1] === id)?.[2]).toContain(`(${period})`);
+    }
+    for (const id of LOOK_PRODUCTS) expect(rows.find((m) => m[1] === id)?.[2]).toBe('Нерасходуемый');
+    expect(field(forms, 'Блоки РСЯ')).toContain('нет рекламы');
   });
 
   test('ни чужих названий, ни картин из российских музеев', () => {
@@ -141,16 +163,23 @@ describe('графика', () => {
     }
   });
 
-  test('снимки экрана 1080 × 1920, не меньше четырёх; на сайте — те, что названы в store/site/page.*.md', async () => {
+  test('восемь PNG 1080 × 1920 до 3 МБ в одном порядке для магазина и сайта', async () => {
     const dir = join(STORE, 'screenshots', 'ru');
-    const shots = readdirSync(dir).filter((f) => f.endsWith('.png'));
-    expect(shots.length).toBeGreaterThanOrEqual(4);
-    for (const f of shots) {
-      const m = await sharp(join(dir, f)).metadata();
-      expect([f, m.width, m.height]).toEqual([f, 1080, 1920]);
+    const files = readdirSync(dir).filter((f) => f.endsWith('.png')).sort();
+    expect(files).toHaveLength(8);
+    for (const [i, f] of files.entries()) {
+      expect(f.startsWith(`0${i + 1}-`)).toBe(true);
+      const path = join(dir, f);
+      const m = await sharp(path).metadata();
+      expect([f, m.format, m.width, m.height]).toEqual([f, 'png', 1080, 1920]);
+      expect(statSync(path).size).toBeLessThanOrEqual(3_000_000);
     }
-    for (const f of ['site/page.ru.md', 'site/page.en.md']) {
-      for (const m of read(f).matchAll(/file: screenshots\/ru\/(\S+\.png)/g)) expect([f, shots]).toEqual([f, expect.arrayContaining([m[1]])]);
+    const order = files.map((f) => 'screenshots/ru/' + f);
+    const links = [...read('README.md').matchAll(/\]\((screenshots\/ru\/[^)]+\.png)\)/g)];
+    expect(links.map((m) => m[1])).toEqual(order);
+    for (const lang of ['ru', 'en']) {
+      const meta = parse(read(`site/page.${lang}.md`).split(/^---$/m)[1]);
+      expect(meta.shots.map((s: { file: string }) => s.file)).toEqual(order);
     }
   });
 });
