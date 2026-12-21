@@ -15,10 +15,10 @@
 https://www.rustore.ru/catalog/app/games.gornitsa.uzory — в поле `links` обеих страниц (сайт рисует её
 официальной кнопкой «Скачайте из RuStore» под названием) и в `card.links` (карточка на главной).
 
-[`privacy-uzory.ru.html`](privacy-uzory.ru.html) — черновик раздела «Узоры» в политике
-конфиденциальности студии (`#uzory` в `src/privacy.html` репозитория сайта). Раздел живёт только
-на сайте: переносится туда до подачи карточки в RuStore, после чего черновик удаляется (устав,
-`docs/07-privacy.md`). Сайт этот файл не читает.
+[Раздел «Узоры» в политике](https://gornitsa.games/privacy.html#uzory) ведётся на сайте студии
+в [оригинале](https://github.com/Nefeste/gornitsagames/blob/main/src/privacy.html) и
+[переводе](https://github.com/Nefeste/gornitsagames/blob/main/src/en/privacy.html).
+Для 1.1.41 подготовлено [уточнение правил копии Android](https://github.com/Nefeste/gornitsagames/pull/144).
 
 [`terms-uzory.ru.html`](terms-uzory.ru.html) — черновик условий подписки «Узоры+», публичной
 оферты ИП владельца (`docs/10-money.md`, «Подписка и закон»). Это отдельная страница сайта студии,

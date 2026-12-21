@@ -1,4 +1,4 @@
-# Uzory 1.1.40 · English reference
+# Uzory 1.1.41 · English reference
 
 For the [English site](site/page.en.md) and future stores. The game and its [RuStore listing](listing.ru.md) are in Russian.
 
@@ -38,6 +38,6 @@ Optional purchases
 
 Uzory+ opens the entire library and lets you create more patterns from your photos. Monthly and annual subscriptions renew automatically. You can cancel renewal in RuStore and finish any work you started even after your subscription ends.
 
-Extra frames and walls are separate one-time purchases. New picture packs, purchases and subscription checks need an internet connection.
+Extra frames and walls are separate one-time purchases. Connect to the internet to download new packs or make a purchase. After updating or switching phones, open the game online once so RuStore can confirm your purchases.
 
 The game is in Russian. Made by Gornitsa Studio.
