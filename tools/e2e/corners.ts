@@ -16,16 +16,20 @@ export async function checkCorners(browser: Browser, base: string, check: (ok: b
     await page.waitForTimeout(1500);
     check((await id('hint-start').innerText()).includes('ведите по ряду'), 'совет про ряд до первого стежка');
     const box = (await id('canvas').boundingBox())!;
+    const tip = (await id('hint-start').boundingBox())!;
+    const last = (await id('thread-3').boundingBox())!;
+    check(tip.y >= box.y + box.height && tip.x >= last.x + last.width && tip.y + tip.height <= 740,
+      'совет помещается рядом с тремя нитями и не заслоняет ромб');
     const x = box.x + box.width / 2, y = box.y + box.height / 2;
     const twice = async (dx: number, dy: number) => {
       await doubleTap(page, x + dx, y + dy);
       await wait();
     };
-    await twice(0, -9 * 28);
+    await twice(0, -9 * 18);
     await id('dialog-accept').tap();
     await wait();
     await twice(0, 0);
-    await twice(0, -6 * 28);
+    await twice(0, -6 * 18);
     await id('dialog-accept').tap();
     await wait();
     await id('where').tap();

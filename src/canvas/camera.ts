@@ -153,7 +153,7 @@ export function canvasPosition(c: Camera, width: number, height: number, big: bo
  * Камера открытия: малая картинка, которая целиком помещается в рабочем масштабе, —
  * целиком; иначе — масштаб открытия там, где вышивали в прошлый раз, или в центре.
  */
-export function openCamera(w: number, h: number, vw: number, vh: number, big: boolean, at?: CanvasPosition): Camera {
+export function openCamera(w: number, h: number, vw: number, vh: number, big: boolean, at?: CanvasPosition, first = false): Camera {
   'worklet';
   const fit = fitScale(w, h, vw, vh);
   const pos = at && Number.isFinite(at.x) && Number.isFinite(at.y) ? at : undefined;
@@ -161,6 +161,10 @@ export function openCamera(w: number, h: number, vw: number, vh: number, big: bo
   const scale = pos?.big === big ? pos.scale : undefined;
   const saved = scale !== undefined && Number.isFinite(scale) && scale > 0;
   if (!saved && fit >= NUMBERS_DP) return centerOn(w / 2, h / 2, fit, vw, vh);
+  // На первой картинке уступаем часть полей, если иначе за краем окажутся уголки.
+  if (first && !big && !at && w * NUMBERS_DP <= vw && h * NUMBERS_DP <= vh) {
+    return centerOn(w / 2, h / 2, NUMBERS_DP, vw, vh);
+  }
   const s = saved ? clampScale(scale, w, h, vw, vh) : big ? OPEN_BIG_DP : OPEN_DP;
   const c = pos ?? { x: w / 2, y: h / 2 };
   return { s, tx: clampX(vw / 2 - c.x * s, s, w, vw), ty: clampY(vh / 2 - c.y * s, s, h, vh) };
@@ -175,6 +179,7 @@ export function cornerView(w: number, h: number, vw: number, vh: number, current
   const top = map ? MAP_DP + MAP_MARGIN + 2 * MAP_PAD : bottom;
   const scale = Math.min(OPEN_DP, vw / w, (vh - top - bottom) / h);
   if (scale < NUMBERS_DP || scale < fitScale(w, h, vw, vh)) return;
-  if (current <= scale + 0.001) return;
+  // Из начального вида с узкими полями тоже показываем все уголки при первом поиске.
+  if (current <= scale + 0.001 && !(current === NUMBERS_DP && scale > current + 0.001)) return;
   return centerOn(w / 2, h / 2, scale, vw, vh + top - bottom);
 }

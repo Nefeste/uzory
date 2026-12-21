@@ -4,13 +4,16 @@
 import { useFont } from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { type Camera, canvasPosition, centerOn, cornerView, OPEN_DP, isWholeView, openCamera } from '../canvas/camera';
+import { FillPreview } from '../canvas/FillPreview';
 import { fieldOf } from '../canvas/shader';
 import { type CanvasApi, StitchCanvas } from '../canvas/StitchCanvas';
 import { DIGIT_FONT_SIZE } from '../canvas/textures';
-import { ThreadBar } from '../canvas/ThreadBar';
+import { AllThreads, ThreadBar } from '../canvas/ThreadBar';
+import { scrolls, THREAD_ITEM, THREAD_PADDING } from '../canvas/threadOrder';
+import { threadInView } from '../canvas/visibleThread';
 import { mouseHints, currentHint, type HintAction, type HintId, hintsAfter, hintsPassed, strokeAction } from '../engine/hints';
 import { type CanvasId, canvasLook, suitedCanvas } from '../engine/looks';
 import type { PackPicture } from '../engine/pack';
@@ -18,6 +21,7 @@ import type { Pattern } from '../engine/pattern';
 import { fillPreview, fillRegion, fillWillAsk, firstThreadPosition, wholeThreadFill, nearestGroup, nextThread, separateCorners } from '../engine/regions';
 import { openingThread, threadFocus } from '../engine/threadFocus';
 import { T } from '../i18n';
+import { threadLabel } from '../i18n/threadLabel';
 import { hasMusic, musicEnabled, musicEnter, musicLeave, musicNext, musicStart, musicStitch } from '../state/music';
 import { usePlayer } from '../state/player';
 import { type StitchStyle, useLessMotion, useSettings } from '../state/settings';
@@ -65,6 +69,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
 }) {
   const { settings, update, theme } = useSettings();
   const less = useLessMotion();
+  const { fontScale } = useWindowDimensions();
   // канва работы (с 0.20.0 — у работы, src/state/works.ts): до открытия работы — выбранная на карточке или
   // подходящая узору; фон до первого кадра — её же поле
   const [canvasId, setCanvasId] = useState<CanvasId>(() => newCanvas ?? suitedCanvas(pattern));
@@ -84,6 +89,8 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   const [panel, setPanel] = useState<'menu' | 'about' | null>(null);
   const [taps, setTaps] = useState(0);
   const [showMap, setShowMap] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [outside, setOutside] = useState<number | null>(null);
   const [mouse, setMouse] = useState(() => Platform.OS === 'web' && typeof window !== 'undefined'
     && !!window.matchMedia?.('(pointer: fine)').matches);
   useEffect(() => {
@@ -196,6 +203,17 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   const done = player.player.hints;
   const canTeach = settings.hints && player.loaded && !!session && !session.state.finished && !broken && !!size && !!font;
   const overview = canTeach && numbers === false;
+  const longBar = !!size && scrolls(pattern.threads.length, size.w);
+  const sewn = session?.state.done;
+  // Ждём остановки камеры. Видимость проверяем по экрану, без поиска по всему узору.
+  useEffect(() => {
+    if (!canTeach || !numbers || !session || !size || !left) return;
+    const timer = setTimeout(() => {
+      const c = api.current?.camera();
+      if (c) setOutside(threadInView(pattern, session.state.stitched, selected, c, size.w, size.h, showMap) ? null : selected);
+    }, 480);
+    return () => clearTimeout(timer);
+  }, [canTeach, numbers, session, size, left, pattern, selected, showMap, move, sewn]);
   const wholeTip = canTeach && numbers && settings.fill && pic?.id === 'first-picture' && session
     && wholeThreadFill(pattern, session.state.stitched, selected, left);
   const finishTip = wholeTip && session && left === session.state.total - session.state.done;
@@ -267,7 +285,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
 
   const onForeign = (cell: number) => {
     const t = pattern.cells[cell];
-    setLine({ text: T.stitch.foreign(t + 1, pattern.threads[t].name), pick: t });
+    setLine({ text: T.stitch.foreign(t + 1, threadLabel(pattern.threads[t])), pick: t });
   };
 
   // пипетка — короткая вибрация, без шороха стежка: стежка нет (docs/specs/2026-09-canvas.md; Б12)
@@ -324,6 +342,7 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   const where = () => {
     if (!session || !size) return;
     act('where');
+    setOutside(null);
     const t = threadFocus(session.state.left, choice, settings.autoNext).target;
     if (t < 0) return;
     if (t !== selected) setChoice(t);
@@ -345,16 +364,29 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
   };
 
   const tips = mouse ? T.stitch.hintsMouse : T.stitch.hints;
-  const hintText = overview ? tips.overview : finishTip ? tips.finish : wholeTip ? tips.whole : hint ? tips[hint] : null;
+  const away = canTeach && numbers && left > 0 && outside === selected;
+  const hintText = overview ? tips.overview : away ? T.stitch.outside(selected + 1)
+    : finishTip ? tips.finish : wholeTip ? tips.whole : hint ? tips[hint] : null;
   // Отпускание после пипетки может прислать старое предложение выбрать уже активную нить.
   const shown = (line?.pick === selected ? null : line) ?? (hintText ? { text: hintText } : null);
+  const hintID = line && line.pick !== selected ? 'hint' : overview ? 'hint-overview' : away ? 'hint-outside'
+    : finishTip ? 'hint-finish' : wholeTip ? 'hint-whole' : `hint-${hint}`;
+  // Три катушки оставляют рядом свободное место. Отдаём его совету, не меняя размер канвы.
+  const beside = THREAD_PADDING * 2 + THREAD_ITEM * pattern.threads.length;
+  const sideHint = !mouse && pic?.id === 'first-picture' && shown && shown.pick === undefined
+    && size && size.w - beside - 8 >= 160 * Math.max(1, fontScale) && shown.text.length <= 70;
   // «Тайна»: до последнего стежка ни названия, ни «О картине», ни мини-карты, ни силуэта издалека
   const mystery = !!newMystery || !!session?.mystery;
   const about = !mystery && !!pic && hasAbout(pic);
 
   const right = (
     <View style={styles.right}>
-      <Txt dim testID="percent">{T.common.percent(progress)}</Txt>
+      <View style={styles.tally}>
+        <Txt dim testID="percent">{T.common.percent(progress)}</Txt>
+        {mystery && !secretTitle && session ? (
+          <Txt style={styles.amount} testID="mystery-amount">{T.mystery.amount(session.state.done, session.state.total)}</Txt>
+        ) : null}
+      </View>
       <Pressable onPress={() => setPanel(panel ? null : 'menu')} hitSlop={10} accessibilityRole="button"
         accessibilityLabel={T.stitch.menu} style={styles.menuBtn} testID="menu">
         <Icon name="more" color={theme.text} />
@@ -385,21 +417,22 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
               mosaic={settings.style === 'mosaic'} hatch={settings.highlight === 'hatch'}
               bigNumbers={settings.bigNumbers} fill={settings.fill} font={font}
               width={size.w} height={size.h} apiRef={api} dark={theme.dark} mystery={mystery} showMap={showMap}
-              initial={openCamera(pattern.w, pattern.h, size.w, size.h, settings.bigNumbers, session.at)}
+              suspendKeys={!!pendingFill || pickerOpen}
+              initial={openCamera(pattern.w, pattern.h, size.w, size.h, settings.bigNumbers, session.at, pic?.id === 'first-picture')}
               onStroke={onStroke} onForeign={onForeign} onPick={onPick} onFill={onFill} onTick={tick}
               onNumbers={setNumbers}
-              onCamera={() => { setLine(null); act('camera'); setMove((n) => n + 1); }}
+              onCamera={() => { setOutside(null); setLine(null); act('camera'); setMove((n) => n + 1); }}
             />
           ) : null}
         {/* доля вышитого — тонкой линией кумачом по верху канвы: прогресс виден краем глаза (3.5) */}
         <View style={[styles.progress, { width: `${progress}%`, backgroundColor: theme.accent }]} testID="progress-line" />
-        {shown && !finishing ? (
+        {shown && !finishing && !sideHint ? (
           // строка поверх канвы приходит снизу и уходит вниз, а не появляется рывком (3.7); новый текст —
           // в той же строке: две строки разом, уходящая и новая, путали бы и глаз, и сценарий
           <Animated.View entering={Platform.OS === 'web' ? undefined : FadeInDown.duration(180)}
             exiting={Platform.OS === 'web' ? undefined : FadeOutDown.duration(180)}
             style={[styles.line, { backgroundColor: theme.surface, borderColor: theme.border }, shown.pick === undefined && styles.through]}
-            testID={line && line.pick !== selected ? 'hint' : overview ? 'hint-overview' : finishTip ? 'hint-finish' : wholeTip ? 'hint-whole' : `hint-${hint}`}>
+            testID={hintID}>
             <Txt style={styles.lineText}>{shown.text}</Txt>
             {shown.pick !== undefined ? (
               <Button small kind="secondary" label={T.stitch.pick} testID="pick"
@@ -449,15 +482,23 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
       </View>
       <Dialog onClose={declineFill} notice={pendingFill ? {
         title: T.stitch.fillTitle,
-        text: T.stitch.fillAmount(pendingFill.cells.length, pendingFill.percent),
-        choice: { accept: T.stitch.fillAll, decline: T.stitch.fillByHand, onAccept: acceptFill },
+        text: T.stitch.fillAmount(pendingFill.cells.length, pendingFill.percent, pendingFill.done, session?.state.total),
+        choice: {
+          accept: T.stitch.fillAll, decline: T.stitch.fillByHand, onAccept: acceptFill,
+          preview: font && session ? {
+            label: T.stitch.showGroup,
+            title: T.stitch.threadName(pendingFill.thread + 1, threadLabel(pattern.threads[pendingFill.thread])),
+            caption: T.stitch.future,
+            content: <FillPreview pattern={pattern} stitched={session.state.stitched} group={pendingFill.cells} mystery={mystery} font={font} />,
+          } : undefined,
+        },
       } : null} />
       <Animated.View style={[styles.bar, hudStyle, finishing && styles.off]}>
         {/* «Где ещё?» — лупа и остаток нити в «пилюле» (разбор оформления 31.10.2026, 3.6) */}
         <View style={styles.tools}>
           <Pressable onPress={where} disabled={target < 0} accessibilityRole="button" testID="where"
-            style={({ pressed }) => [styles.where, { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.8 : 1 }]}>
-            <Icon name="search" color={theme.text} size={20} />
+            style={({ pressed }) => [styles.where, longBar && styles.tight, { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.8 : 1 }]}>
+            {!longBar || size.w >= 380 ? <Icon name="search" color={theme.text} size={20} /> : null}
             <Txt bold style={styles.whereText}>
               {target < 0 ? T.stitch.where : target !== selected ? T.stitch.findThread(target + 1) : `${T.stitch.where} ${left}`}
             </Txt>
@@ -465,15 +506,24 @@ export function StitchScreen({ pattern, title, workId, pic, mystery: newMystery,
           {!mystery ? (
             <Pressable onPress={() => setShowMap(open => !open)} accessibilityRole="button"
               accessibilityState={{ expanded: showMap }} testID="toggle-map"
-              style={({ pressed }) => [styles.where, { backgroundColor: theme.surface, borderColor: showMap ? theme.accent : theme.border, opacity: pressed ? 0.8 : 1 }]}>
+              style={({ pressed }) => [styles.where, longBar && styles.tight, { backgroundColor: theme.surface, borderColor: showMap ? theme.accent : theme.border, opacity: pressed ? 0.8 : 1 }]}>
               <Txt bold style={styles.whereText}>{showMap ? T.stitch.hideMap : T.stitch.map}</Txt>
             </Pressable>
+          ) : null}
+          {session && longBar && selected >= 0 ? (
+            <AllThreads threads={pattern.threads} left={session.state.left} selected={selected} autoNext={settings.autoNext}
+              open={pickerOpen} setOpen={setPickerOpen} onSelect={(t) => { pickThread(t); setLine(null); }} />
           ) : null}
         </View>
         {session ? (
           <ThreadBar threads={pattern.threads} left={session.state.left} selected={selected} stay={justDone}
             onSelect={(t) => { pickThread(t); setLine(null); }}
-            onLong={(t) => setLine({ text: T.stitch.threadName(t + 1, pattern.threads[t].name) })} />
+            onLong={(t) => setLine({ text: T.stitch.threadName(t + 1, threadLabel(pattern.threads[t])) })} />
+        ) : null}
+        {sideHint && !finishing ? (
+          <View pointerEvents="none" style={[styles.sideHint, { left: beside }]} testID={hintID}>
+            <Txt style={styles.sideText}>{shown.text}</Txt>
+          </View>
         ) : null}
       </Animated.View>
     </Screen>
@@ -486,6 +536,8 @@ const styles = StyleSheet.create({
   underlay: { pointerEvents: 'none', alignItems: 'center', justifyContent: 'center' },
   wait: { padding: 12, gap: 8, borderRadius: 6 },
   right: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  tally: { alignItems: 'flex-end' },
+  amount: { fontSize: 13 },
   menuBtn: { width: 30, height: 40, alignItems: 'center', justifyContent: 'center' },
   // строка — поверх канвы: её появление не меняет размер канвы и не сдвигает клетки
   line: { position: 'absolute', left: 8, right: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8, borderWidth: StyleSheet.hairlineWidth, borderRadius: 6 },
@@ -506,5 +558,8 @@ const styles = StyleSheet.create({
     flexShrink: 1, marginLeft: 10, marginBottom: 4, flexDirection: 'row', alignItems: 'center', gap: 8,
     minHeight: 42, paddingHorizontal: 14, borderRadius: 21, borderWidth: 1,
   },
-  whereText: { fontSize: 15 },
+  tight: { marginLeft: 6, paddingHorizontal: 8, gap: 4 },
+  sideHint: { position: 'absolute', right: 8, bottom: 0, top: 52, justifyContent: 'center', maxWidth: 420 },
+  sideText: { fontSize: 14, lineHeight: 17 },
+  whereText: { fontSize: 15, flexShrink: 1, textAlign: 'center' },
 });

@@ -30,6 +30,10 @@ export function mysteryPool<P extends Picture>(pics: readonly P[], size: Mystery
 }
 
 /** Случайная картинка из пула; пул пуст — null (всё этого размера уже начато или заперто). */
-export function pickMystery<P>(pool: readonly P[], random: () => number): P | null {
-  return pool.length ? pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))] : null;
+export function pickMystery<P extends Picture>(pool: readonly P[], random: () => number, skip: readonly string[] = []): P | null {
+  if (pool.length <= 1) return pool[0] ?? null;
+  // «Другие» не повторяет предыдущую картинку, если у этого размера есть выбор.
+  const fresh = skip.length ? pool.filter((p) => !skip.includes(p.id)) : pool;
+  const list = fresh.length ? fresh : pool;
+  return list[Math.min(list.length - 1, Math.floor(random() * list.length))];
 }

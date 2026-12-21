@@ -1,6 +1,5 @@
 // Русский словарь — единственный в 1.0. Значение — строка или функция, где нужны число
 // и склонение (docs/08-game-design.md, «Тон»: на «вы», без восклицаний).
-import { MEDIUM_LIMIT, SMALL_LIMIT } from '../engine/pattern';
 import { pluralRu } from './plural';
 
 const threads = (n: number) => `${n} ${pluralRu(n, 'нить', 'нити', 'нитей')}`;
@@ -116,15 +115,14 @@ export const ru = {
   },
   mystery: {
     title: 'Тайна',
-    note: 'Вышейте узор, чтобы узнать картинку. Выберите число стежков.',
+    note: 'Картинка откроется в конце. Выберите по числу стежков.',
     resume: 'Картинка откроется с последним стежком.',
-    sizes: {
-      S: `Малая\nдо ${SMALL_LIMIT}`,
-      M: `Средняя\n${SMALL_LIMIT + 1}–${MEDIUM_LIMIT}`,
-      L: `Большая\nот ${MEDIUM_LIMIT + 1}`,
-    },
+    other: 'Другие варианты',
+    offer: (size: 'S' | 'M' | 'L', total: number) =>
+      `${{ S: 'Малая', M: 'Средняя', L: 'Большая' }[size]}\n${big(total)}`,
+    amount: (done: number, total: number) => `${big(done)} из ${big(total)}`,
     continue: (pct: number) => `Продолжить тайну · ${pct}\u00a0%`,
-    none: 'Картинок этого размера, которые вы ещё не начинали, не осталось — выберите другой размер.',
+    none: 'Все доступные картинки уже начаты.',
   },
   library: {
     title: 'Библиотека',
@@ -279,6 +277,12 @@ export const ru = {
   },
   stitch: {
     where: 'Где ещё?',
+    spool: (n: number, name: string, count: number) => `Нить ${n}, ${name}. ${count ? `Осталось ${count}` : 'Готово'}`,
+    threadList: 'Все нити',
+    allThreads: (n: number) => `Все ${n}`,
+    showThreads: (n: number, count: number) => `Выбрана нить ${n}. Показать все нити, всего ${count}`,
+    current: (n: number, name: string) => `Сейчас в руках нить ${n}, ${name}.`,
+    outside: (n: number) => `Здесь нет свободных клеток № ${n}. Нажмите «Где ещё?».`,
     allCorners: '«Где ещё?» покажет уголки вместе. Начните с любого.',
     corners: (n: number) => `В ближнем уголке ${n} ${pluralRu(n, 'клетка', 'клетки', 'клеток')}. «Где ещё?» приблизит его.`,
     findThread: (n: number) => `Найти нить ${n}`,
@@ -289,9 +293,17 @@ export const ru = {
     boundary: 'Осталось 32 клетки в группе. Заливка с новой клетки пройдёт без вопроса.',
     group: (n: number, ask: boolean) =>
       `В группе ${n} ${pluralRu(n, 'клетка', 'клетки', 'клеток')}. ${ask ? 'Перед заливкой спросим.' : 'Заливка сразу, без вопроса.'}`,
-    fillAmount: (n: number, percent: number) =>
-      `Ещё ${big(n)} ${pluralRu(n, 'клетка', 'клетки', 'клеток')} — и будет готово ${percent === 0 ? 'меньше 1' : percent} % работы.`,
+    fillAmount: (n: number, percent: number, done = 0, total = 0) => {
+      const extra = `Ещё ${big(n)} ${pluralRu(n, 'клетка', 'клетки', 'клеток')}`;
+      const pct = `${percent === 0 ? 'меньше 1' : percent} %`;
+      if (total > 0 && Math.floor(done * 100 / total) === percent) {
+        return `${extra}. Будет ${big(done + n)} из ${big(total)} стежков (${pct}).`;
+      }
+      return `${extra} — и будет готово ${pct} работы.`;
+    },
     fillAll: 'Вышить сразу',
+    showGroup: 'Показать группу',
+    future: 'Красным отмечены будущие стежки.',
     fillByHand: 'Продолжить вручную',
     foreign: (n: number, name: string) => `Эта клетка — нить ${n}, ${name}`,
     pick: 'Выбрать',
@@ -315,7 +327,7 @@ export const ru = {
       finish: 'Двойное касание завершит узор. Можно дошить вручную.',
       overview: 'Коснитесь узора — появятся номера. Стежка не будет.',
       fill: 'Два касания — вся группа, даже за краем экрана.',
-      start: 'Коснитесь номера или ведите по ряду. Сдвигайте канву двумя пальцами.',
+      start: 'Коснитесь номера или ведите по ряду. Сдвигайте двумя пальцами.',
       brush: 'Проведите пальцем по клеткам — так быстрее',
       zoom: 'Двумя пальцами можно приблизить и сдвинуть',
       where: '«Где ещё?» покажет, где остались клетки',

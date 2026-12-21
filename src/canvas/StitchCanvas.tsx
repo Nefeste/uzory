@@ -87,6 +87,10 @@ interface Props {
   opaque?: boolean;
   /** без кисти: только камера («Готово», повтор) */
   viewOnly?: boolean;
+  /** Неподвижный показ группы в окне, без обработчика жестов. */
+  fixed?: boolean;
+  /** Открыт выбор поверх канвы. Клавиши браузера не должны двигать рабочее поле. */
+  suspendKeys?: boolean;
   /** На рабочей канве карта открывается отдельно. В режиме «Тайна» её нет. */
   showMap?: boolean;
   /** тёмная тема: поле за краем узора уходит в тень, виньетка сильнее, мини-карта — цветами темы */
@@ -169,10 +173,13 @@ function nowMs(): number {
  * окне, на погружении, поэтому успевают раньше жестов. На телефоне жесты идут на UI-потоке, кадр его
  * не держит — там часы обработки.
  */
-const input = { down: -1e9, up: -1e9, secondary: false };
+const input = { down: -1e9, up: -1e9, secondary: false, mousePan: false, left: 0, top: 0 };
 if (WEB && typeof window !== 'undefined') {
   window.addEventListener('pointerdown', (e) => {
     input.down = e.timeStamp;
+    // В веб-обработчике RNGH второй палец проходит мимо фильтра mouseButton.
+    // Кнопку знаем точно в момент pointerdown, до распознавания жеста.
+    input.mousePan = e.pointerType === 'mouse' && (e.button === 1 || e.button === 2);
     input.secondary = e.pointerType === 'touch' && !e.isPrimary;
   }, { capture: true, passive: true });
   window.addEventListener('pointerup', (e) => { input.up = e.timeStamp; }, { capture: true, passive: true });
@@ -790,13 +797,13 @@ export function StitchCanvas(props: Props) {
     })
     .onChange((e) => {
       'worklet';
-      const k = s.get();
-      const next = clampScale(k * e.scaleChange, w, h, vw, vh);
-      const fx = e.focalX;
-      const fy = e.focalY;
-      tx.set(clampX(fx - ((fx - tx.get()) * next) / k, next, w, vw));
-      ty.set(clampY(fy - ((fy - ty.get()) * next) / k, next, h, vh));
-      s.set(next);
+      // На вебе RNGH считает середину относительно окна, на телефоне — относительно канвы.
+      const fx = WEB ? e.focalX - input.left : e.focalX;
+      const fy = WEB ? e.focalY - input.top : e.focalY;
+      const c = zoomAround({ s: s.get(), tx: tx.get(), ty: ty.get() }, fx, fy, e.scaleChange, w, h, vw, vh);
+      tx.set(c.tx);
+      ty.set(c.ty);
+      s.set(c.s);
     })
     .onEnd(() => {
       'worklet';
@@ -838,18 +845,21 @@ export function StitchCanvas(props: Props) {
     .activeCursor('grabbing')
     .onBegin(() => {
       'worklet';
+      if (!input.mousePan) return;
       cancelAnimation(s);
       cancelAnimation(tx);
       cancelAnimation(ty);
     })
     .onChange((e) => {
       'worklet';
+      if (!input.mousePan) return;
       const k = s.get();
       tx.set(clampX(tx.get() + e.changeX, k, w, vw));
       ty.set(clampY(ty.get() + e.changeY, k, h, vh));
     })
     .onEnd(() => {
       'worklet';
+      if (!input.mousePan) return;
       if (onCamera) scheduleOnRN(onCamera, { s: s.get(), tx: tx.get(), ty: ty.get() });
     });
 
@@ -883,6 +893,12 @@ export function StitchCanvas(props: Props) {
       tx.set(withTiming(clampX(tx.get() + dx, k, w, vw), { duration: 120 }));
       ty.set(withTiming(clampY(ty.get() + dy, k, h, vh), { duration: 120 }));
     };
+    const onTouch = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' || e.isPrimary) return;
+      const r = el.getBoundingClientRect();
+      input.left = r.left;
+      input.top = r.top;
+    };
     const onWheel = (e: WheelEvent) => {
       // и колёсико мыши, и щипок на тачпаде (он приходит колёсиком с Ctrl): иначе браузер
       // крутит страницу или меняет масштаб всей вкладки
@@ -891,7 +907,7 @@ export function StitchCanvas(props: Props) {
       zoomAt(e.clientX - r.left, e.clientY - r.top, wheelFactor(e.deltaY, e.deltaMode, e.ctrlKey, vh));
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (props.suspendKeys || e.ctrlKey || e.metaKey || e.altKey) return;
       const step = 0.2;
       if (e.key === 'ArrowLeft') panBy(vw * step, 0);
       else if (e.key === 'ArrowRight') panBy(-vw * step, 0);
@@ -903,13 +919,15 @@ export function StitchCanvas(props: Props) {
       else return;
       e.preventDefault();
     };
+    el.addEventListener('pointerdown', onTouch, { capture: true, passive: true });
     el.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('keydown', onKey);
     return () => {
+      el.removeEventListener('pointerdown', onTouch, true);
       el.removeEventListener('wheel', onWheel);
       window.removeEventListener('keydown', onKey);
     };
-  }, [w, h, vw, vh, s, tx, ty, apiRef, onCamera]);
+  }, [w, h, vw, vh, s, tx, ty, apiRef, onCamera, props.suspendKeys]);
 
   // ---------- замер ----------
 
@@ -1103,6 +1121,7 @@ export function StitchCanvas(props: Props) {
       <Picture picture={picture} />
     </Canvas>
   );
+  if (props.fixed) return canvas;
   // в вебе — обёртка: колёсику нужен элемент страницы; на телефоне дерево видов прежнее
   return (
     <GestureDetector gesture={gesture}>
