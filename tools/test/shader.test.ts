@@ -1,6 +1,6 @@
 // Золотые кадры канвы (docs/06-testing.md, «Канва»): шейдер собирается, и цвет в центре
 // каждой вышитой клетки — ровно цвет нити, во всех стилях и масштабах.
-import { describe, expect, test } from 'bun:test';
+import { beforeAll, describe, expect, test } from 'bun:test';
 import { canvasUniforms, FIELD, fieldOf, SKSL } from '../../src/canvas/shader';
 import { CANVASES } from '../../src/engine/looks';
 import { labToLch, linear, linearToLab } from '../../src/engine/color';
@@ -247,7 +247,13 @@ describe('сцена: поле за краем узора и виньетка', 
   const tx = (width - p.w * s) / 2;
   const ty = (height - p.h * s) / 2;
   const look = (dark: boolean, scene: boolean) => renderFrame(p, stitched, { width, height, s, tx, ty, near: true, scene, dark });
-  const at = (f: Awaited<ReturnType<typeof look>>, x: number, y: number) => {
+  type Frame = Awaited<ReturnType<typeof look>>;
+  // В обеих проверках один и тот же кадр. Читаем его пиксели без изменений.
+  let light: Frame;
+  beforeAll(async () => {
+    light = await look(false, true);
+  });
+  const at = (f: Frame, x: number, y: number) => {
     const o = (Math.floor(y) * width + Math.floor(x)) * 4;
     return labToLch(linearToLab(linear(f.pixels[o]), linear(f.pixels[o + 1]), linear(f.pixels[o + 2])))[0];
   };
@@ -265,7 +271,6 @@ describe('сцена: поле за краем узора и виньетка', 
   });
 
   test('светлая тема: за краем — канва, темнее узора; тёмная: у края светло, вдали — тень', async () => {
-    const light = await look(false, true);
     const dark = await look(true, true);
     // у верхнего края узора, посередине, и у верха экрана
     const near = [width / 2, ty - 4] as const;
@@ -278,9 +283,8 @@ describe('сцена: поле за краем узора и виньетка', 
 
   test('виньетка темнит углы экрана, середина — как без неё', async () => {
     const plain = await look(false, false);
-    const scene = await look(false, true);
-    expect(at(scene, 4, 4)).toBeLessThan(at(plain, 4, 4) - 0.03);
-    expect(Math.abs(at(scene, width / 2, height / 2) - at(plain, width / 2, height / 2))).toBeLessThan(0.002);
+    expect(at(light, 4, 4)).toBeLessThan(at(plain, 4, 4) - 0.03);
+    expect(Math.abs(at(light, width / 2, height / 2) - at(plain, width / 2, height / 2))).toBeLessThan(0.002);
   });
 });
 
