@@ -35,8 +35,8 @@ export function fillRegion(p: Pattern, stitched: Uint8Array, start: number): num
 }
 
 /** Крупная заливка (docs/08-game-design.md, «Управление»). Первый стежок уже учтён в done. */
-export function fillPreview(total: number, done: number, extra: number): number | null {
-  if (extra < 32) return null;
+export function fillPreview(total: number, done: number, extra: number, confirm = true): number | null {
+  if (!confirm || extra < 32) return null;
   return Math.floor(((done + extra) * 100) / total);
 }
 
@@ -131,8 +131,8 @@ export function wholeThreadFill(p: Pattern, stitched: Uint8Array, thread: number
 }
 
 /** Прогноз по ещё пустой клетке. Один стежок ляжет до проверки порога. */
-export function fillWillAsk(group: number): boolean {
-  return fillPreview(group, 1, group - 1) !== null;
+export function fillWillAsk(group: number, confirm = true): boolean {
+  return fillPreview(group, 1, group - 1, confirm) !== null;
 }
 
 /** Учебный ромб. Вышиты все клетки контура, остались детали в разных углах. */

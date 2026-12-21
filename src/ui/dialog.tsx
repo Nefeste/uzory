@@ -13,6 +13,7 @@ export interface Notice {
   text?: string;
   choice?: {
     accept: string; decline: string; onAccept: () => void;
+    skip?: { label: string; checked: boolean; onChange: (v: boolean) => void };
     preview?: { label: string; title: string; caption: string; content: ReactNode };
   };
 }
@@ -24,6 +25,7 @@ export function Dialog({ notice, onClose }: { notice: Notice | null; onClose: ()
 function Message({ notice, onClose }: { notice: Notice; onClose: () => void }) {
   const [expanded, setExpanded] = useState(false);
   const preview = notice.choice?.preview;
+  const skip = notice.choice?.skip;
   const { theme } = useSettings();
   const insets = useSafeAreaInsets();
   // В браузере окно может появиться между pointerdown на канве и click по новой кнопке.
@@ -49,6 +51,18 @@ function Message({ notice, onClose }: { notice: Notice; onClose: () => void }) {
     <View style={styles.actions}>
       {notice.choice ? (
         <>
+          {skip ? (
+            <Pressable accessibilityRole="checkbox" accessibilityLabel={skip.label}
+              aria-checked={skip.checked} testID="dialog-skip-confirm"
+              onPress={() => skip.onChange(!skip.checked)}
+              style={({ pressed }) => [styles.option, { opacity: pressed ? 0.7 : 1 }]}>
+              <View style={[styles.square, { borderColor: skip.checked ? theme.accent : theme.textDim },
+                skip.checked && { backgroundColor: theme.accent }]}>
+                {skip.checked ? <View style={[styles.mark, { borderColor: theme.accentText }]} /> : null}
+              </View>
+              <Txt style={styles.optionLabel}>{skip.label}</Txt>
+            </Pressable>
+          ) : null}
           <Button label={notice.choice.accept} lines={2} onPress={notice.choice.onAccept} testID="dialog-accept" />
           <Button label={notice.choice.decline} lines={2} kind="secondary" onPress={onClose} testID="dialog-decline" />
           {preview && !expanded ? (
@@ -102,4 +116,8 @@ const styles = StyleSheet.create({
   bottom: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 16 },
   text: { fontSize: 14, lineHeight: 20 },
   actions: { gap: 8, marginTop: 8 },
+  option: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  optionLabel: { flexShrink: 1, fontSize: 15 },
+  square: { width: 22, height: 22, borderRadius: 5, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  mark: { width: 7, height: 13, borderBottomWidth: 2.5, borderRightWidth: 2.5, marginBottom: 3, transform: [{ rotate: '45deg' }] },
 });

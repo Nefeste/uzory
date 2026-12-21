@@ -19,11 +19,15 @@ export interface Settings {
   highlight: 'tint' | 'hatch';
   /** заливка двойным касанием */
   fill: boolean;
+  /** Предварительный просмотр большой заливки. Не зависит от обучения. */
+  confirmFill: boolean;
   /** «Следующая нить сама» */
   autoNext: boolean;
   /** «Стежки на картинке „Поделиться“»: выключено — клетки ровным цветом (src/engine/share.ts) */
   shareStitches: boolean;
   hints: boolean;
+  /** Разрешить подсказку о выбранном номере за границей экрана. */
+  outsideHint: boolean;
   haptics: boolean;
   /**
    * «Меньше движения» (ADR 0023 устава, правило 6; src/state/motion.ts): `null` — как «Уменьшить движение» в
@@ -49,8 +53,8 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  style: 'cross', bigNumbers: false, highlight: 'tint', fill: true, autoNext: true, shareStitches: false,
-  hints: true, haptics: true, lessMotion: null, sound: true, music: true, ambience: 'off', previewLock: false,
+  style: 'cross', bigNumbers: false, highlight: 'tint', fill: true, confirmFill: true, autoNext: true, shareStitches: false,
+  hints: true, outsideHint: true, haptics: true, lessMotion: null, sound: true, music: true, ambience: 'off', previewLock: false,
   frame: FREE_FRAME, wall: FREE_WALL, mat: true,
 };
 
@@ -70,7 +74,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     loadJson<Partial<Settings>>(KEYS.settings).then((s) => {
-      setSettings({ ...DEFAULT_SETTINGS, ...(s && typeof s === 'object' ? s : {}) });
+      // Запись до 1.2 и повреждённые значения не отменяют вопрос перед заливкой.
+      setSettings({
+        ...DEFAULT_SETTINGS, ...(s && typeof s === 'object' ? s : {}),
+        confirmFill: s?.confirmFill !== false, outsideHint: s?.outsideHint !== false,
+      });
       setLoaded(true);
     });
   }, []);

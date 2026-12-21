@@ -26,7 +26,7 @@ shots:
     alt: "Three mystery options with stitch counts above rows of ornaments and paintings. A percentage marks a work in progress."
   - file: screenshots/ru/05-group.png
     caption: Preview a fill
-    alt: "A preview shows 294 stitches in red. The two buttons let you fill the group or keep stitching by hand."
+    alt: "A preview shows 294 stitches in red. Two buttons offer a choice of filling the group or continuing by hand. A checkbox lets you skip future prompts."
   - file: screenshots/ru/06-far.png
     caption: See the whole picture
     alt: "Most of a bouquet of chrysanthemums is in full colour. The unfinished bottom part appears as a pale chart above the thread picker."
@@ -64,11 +64,14 @@ The library holds over 300 pictures. Try an eight-pointed star, a rosette or a t
 For a longer project, explore paintings, vintage charts and photographs by Sergei Prokudin-Gorsky
 in Russia in Colour. You can also turn your own photo into a chart on your phone.
 
-## The screenshots show version 1.1.41
+## The screenshots show version 1.2.0
 
 Pick a mystery picture by the number of stitches. The full picture is revealed at the end.
 Preview the cells in a large fill before deciding whether to fill them or keep stitching by hand.
-The “Where else?” button helps you find the last cell of a colour.
+You can skip the question next time and turn it back on in Settings.
+
+Press and hold a number on the canvas to pick its colour. “Where else?” finds the remaining cells.
+Each tip appears once. Settings lets you replay the tips or hide the one about finding cells.
 
 Your finished pieces hang in Svetlitsa, your own gallery. Tap a frame to see a piece up close,
 watch the stitches replay or share an entire wall with friends.

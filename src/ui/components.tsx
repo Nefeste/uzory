@@ -117,7 +117,7 @@ export function ToggleRow({ label, note, value, onChange, testID }: {
 }) {
   const { theme } = useSettings();
   return (
-    <Pressable onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} testID={testID}
+    <Pressable onPress={() => onChange(!value)} accessibilityRole="switch" aria-checked={value} testID={testID}
       style={[styles.toggle, { borderBottomColor: theme.border }]}>
       <View style={styles.toggleText}>
         <Txt style={styles.toggleLabel}>{label}</Txt>

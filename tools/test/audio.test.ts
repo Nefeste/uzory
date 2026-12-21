@@ -5,7 +5,7 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BRUSH_SOFT, BRUSH_SOFT_MS, newTicks, STITCH_GAP, STITCH_SPREAD, stitchTick } from '../../src/engine/tick';
-import { makeStitch, pitched, RATE, SOUNDS, STITCH_PITCH, wav } from '../audio/gen';
+import { makeStitch, RATE, SOUNDS, STITCH_PITCH, wav } from '../audio/gen';
 
 const DIR = join(import.meta.dir, '..', '..', 'assets', 'audio');
 
@@ -57,7 +57,10 @@ describe('звуки', () => {
     for (const f of files) {
       const { header, x } = read(f);
       expect({ f, ...header }).toEqual({ f, riff: 'RIFF', wave: 'WAVE', pcm: 1, channels: 1, rate: RATE, bits: 16, data: 'data' });
-      expect(peak(x)).toBeLessThan(0.99);
+      expect(x[0], f).toBe(0);
+      expect(x[x.length - 1], f).toBe(0);
+      expect(peak(x.slice(0, 5)), f).toBeLessThan(0.01);
+      expect(peak(x)).toBeLessThan(0.5);
       expect(peak(x)).toBeGreaterThan(0.2);
       expect(licenses).toContain('| `' + f + '` |');
     }
@@ -67,7 +70,7 @@ describe('звуки', () => {
     for (const [f, make] of Object.entries(SOUNDS)) expect(wav(make()).equals(read(f).b)).toBe(true);
   });
 
-  test('каждый стежок короткий: при кисти он звучит до 20 раз в секунду', () => {
+  test('короткий стежок затихает до следующего звука кисти', () => {
     const stitches = files.filter((f) => f.startsWith('stitch'));
     expect(stitches.length).toBeGreaterThanOrEqual(4);
     for (const f of stitches) {
@@ -80,21 +83,40 @@ describe('звуки', () => {
     }
   });
 
-  test('стежки — один и тот же шорох 0.3.0 на шести высотах (владелец 01.11.2026: «разнообразить тот стежок»)', () => {
-    // первый — прежний стежок до байта; остальные — он же, пересчитанный выше или ниже на 3–9 %
+  test('шесть разных шорохов с близкой громкостью и мягкой серединой', () => {
+    const levels: number[] = [];
+    const variants = new Set<string>();
     expect(STITCH_PITCH[0]).toBe(1);
-    expect(wav(makeStitch()).equals(read('stitch.wav').b)).toBe(true);
-    const base = centroid(read('stitch.wav').x);
     STITCH_PITCH.forEach((k, i) => {
-      if (!i) return;
-      expect(Math.abs(k - 1)).toBeGreaterThanOrEqual(0.03);
-      expect(Math.abs(k - 1)).toBeLessThanOrEqual(0.09 + 1e-9);
-      const x = read(`stitch-${i + 1}.wav`).x;
-      expect(wav(pitched(makeStitch(), k)).equals(read(`stitch-${i + 1}.wav`).b)).toBe(true);
-      // тот же шорох: длина — ровно в k раз короче или длиннее, центр спектра — недалеко от прежнего
-      expect((read('stitch.wav').x.length - 1) / x.length).toBeCloseTo(k, 2);
-      expect(Math.abs(centroid(x) / base - 1)).toBeLessThan(0.15);
+      if (i) {
+        expect(Math.abs(k - 1)).toBeGreaterThanOrEqual(0.03);
+        expect(Math.abs(k - 1)).toBeLessThanOrEqual(0.09 + 1e-9);
+      }
+      const file = i ? `stitch-${i + 1}.wav` : 'stitch.wav';
+      const { x, b } = read(file);
+      expect(wav(makeStitch(k)).equals(b), file).toBe(true);
+      variants.add(b.toString('base64'));
+      expect(x.length).toBe(Math.round(0.09 * RATE / k));
+      const center = centroid(x);
+      expect(center, file).toBeGreaterThan(1050);
+      expect(center, file).toBeLessThan(2050);
+      const rms = Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
+      levels.push(20 * Math.log10(rms));
     });
+    expect(variants.size).toBe(6);
+    expect(Math.max(...levels) - Math.min(...levels)).toBeLessThan(1);
+  });
+
+  test('короткое окончание нити и более длинное завершение картины различаются и плавно затихают', () => {
+    const thread = read('thread.wav').x;
+    const done = read('done.wav').x;
+    expect(thread.length).toBe(RATE);
+    expect(done.length).toBe(Math.round(1.9 * RATE));
+    for (const x of [thread, done]) {
+      const end = x.slice(-Math.round(0.05 * RATE));
+      expect(peak(end)).toBeLessThan(0.02);
+      expect(peak(x.slice(0, Math.round(0.04 * RATE)))).toBeGreaterThan(0.1);
+    }
   });
 
   test('кисть — неровная россыпь, а не машинка: 7–12 стежков в секунду через разные промежутки', () => {

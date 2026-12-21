@@ -41,6 +41,7 @@ import { checkLargeFill } from './large-fill';
 import { checkThreadReturn } from './thread-return';
 import { checkFirstFill } from './first-fill';
 import { checkFillHint } from './fill-hint';
+import { checkCanvasSettings } from './canvas-settings';
 import { checkMysteryChoice } from './mystery-choice';
 import { checkPinch } from './pinch';
 import { checkCorners } from './corners';
@@ -471,6 +472,8 @@ try {
   await page.getByTestId('picture-stitch').click();
   await page.getByTestId('canvas').waitFor();
   await page.waitForTimeout(1200);
+  const firstTip = await page.getByTestId('hint-start').innerText({ timeout: 5000 });
+  check(firstTip.includes('Щёлкните клетку'), 'при открытии «Розетки» — первый совет для мыши');
   const fieldOn = () => page.getByTestId('canvas').evaluate((el) => getComputedStyle(el).backgroundColor);
   const rgbOf = (hex: string) => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`;
   const blueField = await fieldOn();
@@ -554,8 +557,8 @@ try {
   check(probe.s >= NUMBERS_DP, `первая картинка открылась целиком и с номерами (${probe.s.toFixed(1)} dp на клетку)`);
   await page.screenshot({ path: join(OUT, '02-stitch-start.png') });
 
-  // первая подсказка — про клетку выбранной нити (с компьютера — «щёлкните»)
-  check((await page.getByTestId('hint-start').innerText().catch(() => '')).includes('Щёлкните клетку'), 'подсказка: «Щёлкните клетку с номером выбранной нити»');
+  // «Розетку» открыли раньше и ушли без стежка. История советов общая для обеих работ.
+  check(!await page.getByTestId('hint-start').count(), 'после «Розетки» первый совет не повторяется на ромбе');
 
   // меню ⋮: стиль меняется сразу и запоминается, работа не перезагружается
   await page.getByTestId('menu').click();
@@ -616,6 +619,9 @@ try {
   await page.waitForTimeout(300); // следующее касание — уже не третье подряд
   check((await page.getByTestId('hint-start').count()) === 0, 'подсказка про клетку ушла после стежка');
   check((await page.getByTestId('hint-fill').count()) === 0, 'после успешной заливки совет о ней больше не нужен');
+
+  const whereHint = await page.getByTestId('hint-where').innerText({ timeout: 5000 });
+  check(leftFill === 5 && whereHint.includes('Где ещё?'), 'после первого контура совет о поиске оставшихся пяти клеток');
 
   // музыка начинается с первого стежка — тихо, и нарастает (docs/08-game-design.md, «Звук и музыка»).
   // Громкость — по времени от начала пьесы, а не на момент проверки: на медленной машине (раннер GitHub)
@@ -830,9 +836,8 @@ try {
   await page.waitForTimeout(1500);
   check((await page.getByTestId('percent').innerText()) === pct, `из листа открылась та же работа: ${pct}`);
 
-  // колёсико уже приближало — подсказки про два пальца не будет; у нити меньше десяти
-  // клеток — подсказка про «Где ещё?», а после «Где ещё?» — камера к клеткам и «0» обратно
-  let whereHint = '';
+  // Совет уже показывался перед выходом. Сама кнопка по-прежнему находит клетки.
+  let searched = false;
   for (let t = 0; t < first.threads.length; t++) {
     await page.getByTestId(`thread-${t + 1}`).click();
     for (let i = 0; i < first.cells.length; i++) {
@@ -840,8 +845,10 @@ try {
       const pt = await cellPoint(page, first, i);
       await page.mouse.click(pt.x, pt.y);
       await page.waitForTimeout(260); // не двойное касание
-      if (!whereHint && (await page.getByTestId('hint-where').count())) {
-        whereHint = await page.getByTestId('hint-where').innerText();
+      const remaining = searched ? 0 : await whereLeft();
+      if (remaining > 0 && remaining < 10) {
+        searched = true;
+        check(!await page.getByTestId('hint-where').count(), 'совет о поиске не вернулся после открытия работы');
         check((await page.getByTestId('hint-zoom').count()) === 0, 'подсказки про два пальца нет: колёсико уже приближало');
         await page.getByTestId('where').click();
         await page.waitForTimeout(700);
@@ -851,7 +858,7 @@ try {
       }
     }
   }
-  check(whereHint.includes('Где ещё?'), 'у нити меньше десяти клеток — подсказка про «Где ещё?»');
+  check(searched, 'при остатке меньше десяти клеток проверен поиск без повтора совета');
   // На теге v1.1.2 кнопка повтора уже была видна, когда рамки ещё не было.
   // DoneScreen ждёт загрузку работы, шрифта и размер сцены. У обоих ожиданий один бюджет.
   await Promise.all([
@@ -865,6 +872,15 @@ try {
   const firstStitches = first.cells.filter((c) => c !== CANVAS).length;
   check(new RegExp(`^${firstStitches} стеж(ок|ка|ков) · \\d+ минут[аы]?$`).test(doneStats), `«Готово»: «${doneStats}» — стежки и минуты со стежками`);
   await page.screenshot({ path: join(OUT, '03-done.png') });
+  // Через четверть секунды после появления рамки звучит завершение. Проверяем
+  // воспроизведение настоящих файлов отдельно от музыки и субъективной оценки.
+  await page.waitForFunction(() => [...(window as unknown as { els: Set<HTMLMediaElement> }).els]
+    .some(el => /\/done\.[^/]+\.wav/.test(el.currentSrc) && el.currentTime > 0), null, { timeout: 8000 });
+  const effects = await page.evaluate(() => [...(window as unknown as { els: Set<HTMLMediaElement> }).els]
+    .filter(el => !el.error && (el.ended || el.currentTime > 0) && /\.wav/.test(el.currentSrc))
+    .map(el => el.currentSrc.split('/').pop()!.split('.')[0]));
+  check(effects.filter(name => name.startsWith('stitch')).length >= 2 && effects.includes('thread') && effects.includes('done'),
+    'браузер проиграл разные стежки, окончание нити и всей работы');
   // «Поделиться» в вебе — файл PNG: работа в рамке, под ней подпись
   const shared = page.waitForEvent('download', { timeout: SHARE_MS });
   await page.getByTestId('share').click({ timeout: SHARE_MS });
@@ -2129,6 +2145,7 @@ try {
   await checkThreadReturn(browser, base, built.find((b) => b.card.id === 'bereginya')!.pattern, check);
   await checkFirstFill(browser, base, check);
   await checkFillHint(browser, base, check);
+  await checkCanvasSettings(browser, base, check, doubleTap);
   await checkMysteryChoice(browser, base, built.find((b) => b.card.id === 'pg-vodyanye-lilii')!.pattern, check);
   await checkPinch(browser, base, first, check);
   await checkCorners(browser, base, check, doubleTap);
