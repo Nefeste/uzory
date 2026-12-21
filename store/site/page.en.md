@@ -64,7 +64,7 @@ The library holds over 300 pictures. Try an eight-pointed star, a rosette or a t
 For a longer project, explore paintings, vintage charts and photographs by Sergei Prokudin-Gorsky
 in Russia in Colour. You can also turn your own photo into a chart on your phone.
 
-## The screenshots show version 1.1.40
+## The screenshots show version 1.1.41
 
 Pick a mystery picture by the number of stitches. The full picture is revealed at the end.
 Preview the cells in a large fill before deciding whether to fill them or keep stitching by hand.

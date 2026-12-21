@@ -87,7 +87,7 @@
 | Разработчик | «Горница» | устав студии, `docs/08-publishing.md` |
 | Сайт | `https://gornitsa.games/uzory/` | — |
 | Почта поддержки | `support@gornitsa.games` | устав студии; В11 |
-| Политика конфиденциальности | `https://gornitsa.games/privacy.html#uzory` — работает, когда раздел выложен | [`site/privacy-uzory.ru.html`](site/privacy-uzory.ru.html) |
+| Политика конфиденциальности | `https://gornitsa.games/privacy.html#uzory` — работает, когда раздел выложен | [Раздел «Узоры»](https://gornitsa.games/privacy.html#uzory) |
 | Иконка | [`graphics/icon-512.png`](graphics/icon-512.png) — 512 × 512, без прозрачности | `bun tools/store/icons.ts` |
 | Баннер | [`graphics/feature-ru.png`](graphics/feature-ru.png) — 1024 × 500 | `bun tools/store/graphics.ts` |
 | Снимки экрана | шесть, по порядку: [`screenshots/ru/01-stitch.png`](screenshots/ru/) … `06-about.png`, 1080 × 1920, каждый меньше 1,3 МБ | `bun tools/store/shots.ts` |
@@ -140,7 +140,7 @@
 | 6 | Снимки экрана телефона 1080 × 1920 | ассистент | [`screenshots/ru/`](screenshots/ru/) | шесть кадров спецификации 1.0; пересоздаются с веб-сборки выпуска (`bun tools/store/shots.ts`, [`README.md`](README.md)) |
 | 7 | Название, краткое и полное описание, ключевые слова, сайт, почта | ассистент, правка — владелец | [`listing.ru.md`](listing.ru.md) | да |
 | 8 | Анкеты: возраст 0+, данные, покупки | ассистент, отправка — владелец | [`forms.md`](forms.md) | да |
-| 9 | Политика конфиденциальности: раздел «Узоры» на сайте | ассистент — текст, выкладка — PR в репозиторий сайта, сливает владелец | [`site/privacy-uzory.ru.html`](site/privacy-uzory.ru.html) | да: на сайте, `privacy.html#uzory` (проверено 02.11.2026) |
+| 9 | Политика конфиденциальности: раздел «Узоры» на сайте | ассистент — текст, выкладка — PR в репозиторий сайта, сливает владелец | [Раздел «Узоры»](https://gornitsa.games/privacy.html#uzory) | да: на сайте, `privacy.html#uzory` (проверено 02.11.2026) |
 | 10 | Почта поддержки на российском сервисе | владелец | В11 | да: `support@gornitsa.games` — «Почта на домене» Рег.ру (20.10.2026); уведомление Роскомнадзора — решение владельца |
 | 11 | Страница игры на сайте со ссылкой на RuStore | ассистент — страница, выкладка — сайт сам | [`site/page.ru.md`](site/page.ru.md), [`page.en.md`](site/page.en.md) | страница на сайте; ссылку на карточку — в `links` и `card.links` |
 | 12 | Предполагаемая дата выхода | владелец | `docs/07-roadmap.md` | 02.11.2026 — «можно публиковать»; день выхода в PR 1.0.0 — 5 ноября 2026 года ([`release.md`](release.md)) |

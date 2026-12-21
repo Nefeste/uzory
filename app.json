@@ -3,7 +3,7 @@
     "name": "Узоры",
     "slug": "uzory",
     "scheme": "uzory",
-    "version": "1.1.40",
+    "version": "1.1.41",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "games.gornitsa.uzory",
-      "versionCode": 44,
+      "versionCode": 45,
       "adaptiveIcon": {
         "backgroundColor": "#ECEDE6",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -84,6 +84,7 @@
           }
         }
       ],
+      "./plugins/with-backup",
       "./plugins/with-release-signing",
       ["@gornitsa/kit/rustore-pay/plugin", { "scheme": "gornitsauzorypay", "noAppId": "skip" }]
     ],
