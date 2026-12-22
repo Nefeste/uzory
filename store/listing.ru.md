@@ -1,6 +1,6 @@
 # Карточка RuStore · Узоры 1.2.0 (46)
 
-Обновление с [опубликованной 1.0.1](https://www.rustore.ru/catalog/app/games.gornitsa.uzory), сверено 21 декабря 2026 года.
+Обновление с [опубликованной 1.0.1](https://www.rustore.ru/catalog/app/games.gornitsa.uzory), сверено 22 декабря 2026 года.
 Переносите в поля текст под заголовками. В заметки об обновлении входит только раздел «Что нового».
 [Снимки по порядку](README.md#снимки-для-телефона) · [Вопросы и ответы](faq.ru.md) · [Анкета](forms.md).
 
@@ -75,5 +75,6 @@
 
 - Разработчик — студия «Горница».
 - [Страница игры](https://gornitsa.games/uzory/)
-- [Поддержка](mailto:support@gornitsa.games)
+- [Поддержка](https://gornitsa.games/support.html) · [support@gornitsa.games](mailto:support@gornitsa.games)
+- [Условия подписки «Узоры+» и покупки оформлений](https://gornitsa.games/uzory/terms.html)
 - [Политика конфиденциальности](https://gornitsa.games/privacy.html#uzory)
