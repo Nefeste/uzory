@@ -18,14 +18,13 @@ https://www.rustore.ru/catalog/app/games.gornitsa.uzory — в поле `links` 
 [Раздел «Узоры» в политике](https://gornitsa.games/privacy.html#uzory) ведётся на сайте студии
 в [оригинале](https://github.com/Nefeste/gornitsagames/blob/main/src/privacy.html) и
 [переводе](https://github.com/Nefeste/gornitsagames/blob/main/src/en/privacy.html).
-Для 1.1.41 подготовлено [уточнение правил копии Android](https://github.com/Nefeste/gornitsagames/pull/144).
+[Правила копии Android](https://github.com/Nefeste/gornitsagames/pull/144) опубликованы на обоих языках.
+Они действуют с 1.1.41, в том числе для 1.2.0.
 
-[`terms-uzory.ru.html`](terms-uzory.ru.html) — черновик условий подписки «Узоры+», публичной
-оферты ИП владельца (`docs/10-money.md`, «Подписка и закон»). Это отдельная страница сайта студии,
-адрес выбирает владелец. Сначала черновик проверяет юрист (В10), потом заполняются места в
-квадратных скобках и страница публикуется. После публикации её адрес вписывается в `TERMS_URL`
-(`src/screens/PlusScreen.tsx`), и на экране «Узоры+» появляется ссылка «Условия». Сайт этот файл
-не читает.
+[Условия «Узоры+» и покупки оформлений](https://gornitsa.games/uzory/terms.html) опубликованы
+на сайте. На эту страницу ведёт «Условия» на [экране подписки](../../src/screens/PlusScreen.tsx).
+Изменения вносят в [источник страницы](https://github.com/Nefeste/gornitsagames/blob/main/src/uzory/terms.html).
+[Ранний черновик](terms-uzory.ru.html) содержит незаполненные реквизиты и в сборке сайта не участвует.
 
 Строки nginx для раздачи наборов (`/uzory/v1/…`) — отдельная правка сайта, этап 0.4
 (`docs/specs/2026-09-packs.md`).
