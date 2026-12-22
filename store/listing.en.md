@@ -1,4 +1,4 @@
-# Uzory 1.1.41 · English reference
+# Uzory 1.2.0 · English reference
 
 For the [English site](site/page.en.md) and future stores. The game and its [RuStore listing](listing.ru.md) are in Russian.
 
@@ -22,7 +22,9 @@ You can send your own chart as a mystery gift. The file contains the chart witho
 
 Work at your own pace
 
-Zoom in to read the numbers or zoom out to see the entire piece. Select a thread from the full palette and find its last unstitched cells. Before filling a large group you can preview the stitches and decide whether to continue by hand.
+Zoom in to read the numbers or zoom out to see the entire piece. Select a thread from the palette or press and hold a number on the canvas to pick its colour. Preview large groups before filling them or choose to skip the question next time. You can turn confirmation back on in Settings.
+
+Each tip appears once. Switch tips off and back on to see them again. You can also hide the tip about finding empty cells separately.
 
 Your phone saves your stitches. When you return to a piece, you’ll find your chosen thread and zoom level where you left them. You can stitch built-in and previously downloaded pictures offline. There are no ads, timers or sign-up screens. Music and stitch sounds have separate switches.
 

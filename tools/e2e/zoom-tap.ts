@@ -44,6 +44,9 @@ export async function checkZoomTap(browser: Browser, base: string, first: Patter
     const stitched = await left();
     check(start === 5 && zoomed === start && stitched === 4 && !errors.length,
       `двойное касание на общем плане, затем один стежок вблизи — ${start} → ${zoomed} → ${stitched}${errors.length ? ' · ' + errors[0] : ''}`);
+    await page.keyboard.press('0');
+    await page.waitForTimeout(650);
+    check(!await overview.isVisible() && await left() === 4, 'возврат к общему плану не повторяет совет о номерах');
   } finally {
     await ctx.close();
   }

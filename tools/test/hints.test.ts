@@ -1,7 +1,7 @@
 // Подсказки первой картинки и запись игрока (docs/specs/2026-09-first-picture.md, «Первый запуск»,
 // «Данные», «Неудачные случаи»).
 import { describe, expect, test } from 'bun:test';
-import { mouseHints, currentHint, HINT_HALF, HINT_TAPS, HINT_WHERE_LEFT, type HintId, hintsAfter, hintsPassed, strokeAction } from '../../src/engine/hints';
+import { mouseHints, currentHint, HINT_HALF, HINT_TAPS, HINT_WHERE_LEFT, type HintId, hintsAfter, HINTS, nextHint, rememberHints, strokeAction } from '../../src/engine/hints';
 import { ru } from '../../src/i18n/ru';
 import { normalizePlayer } from '../../src/engine/player';
 
@@ -71,16 +71,29 @@ describe('подсказки', () => {
     expect(at(hintsAfter(done, 'camera'), 0, 80)).toBeNull();
   });
 
-  test('подсказка, которую не на чем выполнить, уступает следующей и больше не возвращается', () => {
-    // узор целиком на экране: приближать незачем, а нить почти вышита
-    const done: HintId[] = ['start', 'brush'];
-    expect(at(done, 9, 60, 50)).toBe('zoom');
-    expect(at(done, 9, 60, 5)).toBe('where');
-    const after = hintsPassed(done, 'zoom', 'where');
-    expect(after).toEqual(['start', 'brush', 'zoom']);
-    // нить сменили — «Где ещё?» ушла без смены другой: не сделана, вернётся у следующей нити
-    expect(hintsPassed(after, 'where', null)).toEqual(after);
-    expect(at(after, 9, 60, 50)).toBeNull();
+  test('сохраняем первый показ, даже если игрок закрыл работу, ничего не сделав', () => {
+    const s = { taps: 0, percent: 0, left: 50, done: [] as HintId[] };
+    expect(nextHint(s, null)).toBe('start');
+    const done = rememberHints(s.done, 'start');
+    expect(nextHint({ ...s, done }, 'start')).toBe('start');
+    expect(nextHint({ ...s, done }, null)).toBeNull();
+    expect(nextHint({ ...s, done }, null, 'outside')).toBe('outside');
+    const after = normalizePlayer({ hints: rememberHints(done, 'outside') }, '2026-12-21');
+    expect(nextHint({ ...s, done: after.hints }, null, 'outside')).toBeNull();
+  });
+
+  test('все виды советов общие для разных работ и нитей, свой выбор цвета снимает совет об удержании', () => {
+    const s = { done: [] as HintId[], taps: 9, percent: 60, left: 50 };
+    expect(nextHint(s, null, null)).toBeNull();
+    expect(nextHint({ ...s, done: hintsAfter([], 'hold') }, null, 'hold')).toBeNull();
+    for (const id of HINTS) {
+      const done = rememberHints(rememberHints([], id), id);
+      expect(done).toEqual([id]);
+      expect(nextHint({ ...s, done }, id, id)).toBe(id);
+      expect(nextHint({ ...s, done }, null, id)).toBeNull();
+    }
+    expect(at(['start', 'brush', 'zoom'], 9, 60, 5)).toBe('where');
+    expect(at(['start', 'brush', 'zoom', 'where'], 9, 60, 5)).toBeNull();
   });
 
   test('касание или кисть — по числу клеток во всём штрихе', () => {
@@ -133,8 +146,8 @@ test('на канве короткий совет, подробные услов
     expect(advice).toContain('за краем');
     expect(advice).not.toContain('32');
   }
-  expect(ru.settings.fillNote).toContain('не меньше 32 клеток');
-  expect(ru.settings.fillNote).not.toContain('четверть');
+  expect(ru.settings.confirmFillNote).toContain('не меньше 32 клеток');
+  expect(ru.settings.confirmFillNote).not.toContain('четверть');
 });
 
 test('доля на главной совпадает с канвой и до первого целого процента', () => {
@@ -151,11 +164,9 @@ test('доля на главной совпадает с канвой и до п
 test('заливка после касания не засчитывает кисть вместо игрока', () => {
   const tapped = hintsAfter([], 'tap');
   const filled = hintsAfter(tapped, 'fill');
-  for (const next of ['fill', 'where', 'zoom'] as const) {
-    const done = hintsPassed(filled, 'brush', next);
-    expect(done).toEqual(['start', 'fill']);
-    const state = { taps: HINT_TAPS, left: 60, percent: 45, teachFill: true };
-    expect(currentHint({ ...state, done })).toBe('brush');
-    expect(currentHint({ ...state, done: hintsAfter(done, 'brush') })).toBeNull();
-  }
+  expect(filled).toEqual(['start', 'fill']);
+  const state = { taps: HINT_TAPS, left: 60, percent: 45, teachFill: true };
+  expect(currentHint({ ...state, done: filled })).toBe('brush');
+  expect(currentHint({ ...state, done: hintsAfter(filled, 'brush') })).toBeNull();
+  expect(currentHint({ ...state, done: rememberHints(filled, 'brush') })).toBeNull();
 });

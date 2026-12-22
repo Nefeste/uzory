@@ -15,7 +15,7 @@ export interface Player {
   pinned: Record<string, string>;
   /** первая картинка вышита — на главной с этих пор картинка дня */
   firstDone: boolean;
-  /** сделанные подсказки (src/engine/hints.ts) */
+  /** показанные советы и освоенные приёмы (src/engine/hints.ts) */
   hints: HintId[];
   /** когда на «Готово» показывали строку «Узоры+» — не чаще раза в сутки (src/engine/plus.ts) */
   plusOfferShownOn?: string;

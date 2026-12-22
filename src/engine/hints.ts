@@ -1,10 +1,11 @@
-// Подсказки первой картинки (docs/specs/2026-09-first-picture.md, «Первый запуск»): одной
-// строкой внизу канвы, по одной; каждая уходит, как только сделано то, о чём она.
-// Сделанное запоминается (src/state/player.tsx): закрыли на середине — подсказки идут дальше
-// с той же. Кто уже сделал то, о чём подсказка, ещё до неё, — её не увидит.
-
-export type HintId = 'start' | 'fill' | 'brush' | 'zoom' | 'where';
-export const HINTS: readonly HintId[] = ['start', 'fill', 'brush', 'zoom', 'where'];
+// Советы канвы общие для всех работ. Игрок мог увидеть совет или сам освоить жест.
+// Старые идентификаторы сохраняем при обновлении (src/engine/player.ts).
+export const HINTS = [
+  'start', 'fill', 'brush', 'zoom', 'where', 'hold', 'overview', 'outside', 'whole', 'finish',
+  'allCorners', 'boundary', 'corners', 'group',
+] as const;
+export type HintId = typeof HINTS[number];
+export type LineHint = 'allCorners' | 'boundary' | 'corners' | 'group';
 
 /** Стежков касаниями до подсказки про кисть. */
 export const HINT_TAPS = 5;
@@ -16,7 +17,7 @@ export const HINT_HALF = 50;
 export const HINT_WHERE_LEFT = 10;
 
 export interface HintState {
-  /** сделанные подсказки */
+  /** Уже показанные советы и освоенные приёмы. */
   done: readonly HintId[];
   /** стежков касаниями с открытия экрана */
   taps: number;
@@ -46,7 +47,7 @@ export function currentHint(s: HintState): HintId | null {
 }
 
 /** Что делает игрок — и какие подсказки после этого больше не нужны. */
-export type HintAction = 'tap' | 'fill' | 'brush' | 'camera' | 'where';
+export type HintAction = 'tap' | 'fill' | 'brush' | 'camera' | 'where' | 'hold';
 
 const DONE_BY: Record<HintAction, readonly HintId[]> = {
   tap: ['start'],
@@ -54,26 +55,28 @@ const DONE_BY: Record<HintAction, readonly HintId[]> = {
   brush: ['start', 'brush'],
   camera: ['zoom'],
   where: ['where'],
+  hold: ['hold'],
 };
 
 /** Штрих из `cells` клеток — касание или кисть. */
 export const strokeAction = (cells: number): HintAction => (cells > 1 ? 'brush' : 'tap');
 
-/** Сделанные подсказки после действия; порядок — как в HINTS. */
+/** Порядок тот же, что при чтении с телефона. */
+export function rememberHints(done: readonly HintId[], ...ids: HintId[]): HintId[] {
+  return HINTS.filter(h => done.includes(h) || ids.includes(h));
+}
+
 export function hintsAfter(done: readonly HintId[], a: HintAction): HintId[] {
-  const out = new Set([...done, ...DONE_BY[a]]);
-  return HINTS.filter((h) => out.has(h));
+  return rememberHints(done, ...DONE_BY[a]);
 }
 
 /**
- * На экране одна подсказка сменила другую: прежнюю прочли, повторять её не нужно. Исчезла
- * без смены (нить закончилась) — не сделана: придёт время — покажется снова.
+ * Показ уже записан. Только текущая строка остаётся до конца чтения.
+ * null — строка занята или закрыта, undefined — обычное обучение по ходу вышивания.
  */
-export function hintsPassed(done: readonly HintId[], from: HintId | null, to: HintId | null): HintId[] {
-  // Первое касание двойного жеста может на миг показать кисть. Её подтверждает только реальный штрих.
-  if (!from || from === 'brush' || !to || from === to || done.includes(from)) return [...done];
-  const out = new Set([...done, from]);
-  return HINTS.filter((h) => out.has(h));
+export function nextHint(state: HintState, active: HintId | null, topic?: HintId | null): HintId | null {
+  if (topic !== undefined) return topic && (active === topic || !state.done.includes(topic)) ? topic : null;
+  return currentHint(active ? { ...state, done: state.done.filter(h => h !== active) } : state);
 }
 
 /** На гибридном экране подсказка следует за последним указателем. */

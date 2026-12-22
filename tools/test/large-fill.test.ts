@@ -111,6 +111,16 @@ test('после отказа на 32 новый стежок оставит 31 
   expect(ru.stitch.group(33, fillWillAsk(33))).toContain('спросим');
 });
 
+test('отказ от вопроса не меняет порог по умолчанию и прогноз соответствует действию', () => {
+  for (const count of [2, 32, 33, 34, 2048]) {
+    expect(fillPreview(2048, 1, count - 1, false)).toBeNull();
+    expect(fillWillAsk(count, false)).toBe(false);
+    expect(ru.stitch.group(count, fillWillAsk(count, false))).toContain('без вопроса');
+    expect(fillWillAsk(count, true)).toBe(count >= 33);
+    expect(fillWillAsk(count)).toBe(fillPreview(2048, 1, count - 1) !== null);
+  }
+});
+
 test('на большой схеме незаметную в процентах группу видно в стежках', () => {
   const text = (done: number, more: number) =>
     ru.stitch.fillAmount(more, fillPreview(180900, done, more)!, done, 180900).replace(/\s/g, ' ');

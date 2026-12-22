@@ -91,6 +91,10 @@ export function SettingsScreen({ onBack, onReport, onAbout, onPlus, onLooks }: {
         </View>
         <ToggleRow label={T.settings.fill} note={T.settings.fillNote} value={settings.fill}
           onChange={(v) => update({ fill: v })} testID="set-fill" />
+        <ToggleRow label={T.settings.confirmFill} value={settings.confirmFill}
+          note={!settings.fill ? T.settings.inactiveFillNote
+            : settings.confirmFill ? T.settings.confirmFillNote : T.settings.instantFillNote}
+          onChange={(v) => update({ confirmFill: v })} testID="set-confirm-fill" />
         <ToggleRow label={T.settings.autoNext} note={T.settings.autoNextNote} value={settings.autoNext}
           onChange={(v) => update({ autoNext: v })} testID="set-next" />
         {/* включили снова — подсказки начинаются сначала: кто их включил, тот хочет их увидеть */}
@@ -99,6 +103,14 @@ export function SettingsScreen({ onBack, onReport, onAbout, onPlus, onLooks }: {
             update({ hints: v });
             if (v) player.update({ hints: [] });
           }} />
+        {settings.hints ? (
+          <ToggleRow label={T.settings.outsideHint} note={T.settings.outsideHintNote}
+            value={settings.outsideHint} testID="set-outside-hint"
+            onChange={(v) => {
+              update({ outsideHint: v });
+              if (v) player.update(p => ({ hints: p.hints.filter(id => id !== 'outside') }));
+            }} />
+        ) : null}
         <SectionTitle>{T.settings.feel}</SectionTitle>
         {hasMusic ? (
           <ToggleRow label={T.settings.music} note={T.settings.musicNote} value={settings.music}

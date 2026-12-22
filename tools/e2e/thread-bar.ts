@@ -1,5 +1,6 @@
 import type { Browser } from 'playwright';
 import type { Pattern } from '../../src/engine/pattern';
+import { canvasReady } from './canvas-ready';
 import { allStrokes, seed, seedWork } from './seed';
 
 /** Последний красный стежок «Берегини». Целимся в старое место третьей нити, не ищем кнопку заново. */
@@ -18,6 +19,7 @@ export async function checkThreadBar(browser: Browser, base: string, pattern: Pa
       await seedWork(page, work, {});
       await page.getByTestId('continue').tap();
       await page.getByTestId('thread-3').waitFor();
+      await canvasReady(page);
       const canvas = (await page.getByTestId('canvas').boundingBox())!;
       const green = (await page.getByTestId('thread-3').boundingBox())!;
       const x = green.x + green.width / 2;
